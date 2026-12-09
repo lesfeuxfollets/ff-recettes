@@ -1,0 +1,125 @@
+// Test de bout en bout de la lecture (Playwright). Prérequis : serveur statique sur http://127.0.0.1:8765/ et un paquet content/ généré.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright');
+const URL0 = process.env.APP_URL || 'http://127.0.0.1:8765/';
+const CODE = process.env.FF_CODE;
+let failed = 0;
+const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'ÉCHEC') + ' ' + msg); if (!cond) failed++; };
+
+const browser = await chromium.launch();
+const ctxB = await browser.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const page = await ctxB.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_NAME_NOT_RESOLVED|ERR_INTERNET/.test(m.text())) errors.push('console: ' + m.text()); });
+
+// 1. écran de déblocage : mauvais code puis bon code
+await page.goto(URL0);
+await page.waitForSelector('#code');
+ok(await page.locator('h1').first().innerText() === 'Recettes des Feux Follets', 'écran de déblocage affiché');
+await page.fill('#code', 'AAAAA-BBBBB-CCCCC-DDDDD');
+await page.click('button[type=submit]');
+await page.waitForSelector('.error:not(:empty)');
+ok(/Code incorrect/.test(await page.locator('.error').innerText()), 'mauvais code refusé avec message');
+await page.fill('#code', CODE.toLowerCase());   // saisie tolérante (minuscules)
+await page.click('button[type=submit]');
+await page.waitForSelector('.grid .card');
+ok(true, 'bon code accepté (saisie en minuscules)');
+ok((await page.locator('.count').innerText()).startsWith('669 recettes'), 'compteur : 669 recettes');
+ok(await page.locator('.grid .card').count() === 24, '24 cartes affichées par page');
+await page.screenshot({ path: '/home/claude/shot-m-list.png' });
+
+// 2. recherche sans accents, filtres, puces
+await page.fill('#q', 'creme patissiere');
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('3 recettes'));
+ok((await page.locator('.card-title a').first().innerText()).startsWith('Crème patissière'), 'recherche « creme patissiere » (sans accents) : la recette au titre exact arrive en premier');
+await page.fill('#q', '');
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('669'));
+await page.click('.filters-toggle');
+ok(await page.locator('#filters.open').count() === 1 && (await page.getAttribute('.filters-toggle', 'aria-expanded')) === 'true', 'panneau de filtres ouvert (aria-expanded)');
+await page.check('label.check:has-text("Soupe") input');
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('30 recettes'));
+ok(true, 'filtre « Soupe » = 30 recettes');
+await page.selectOption('#f-time', '30');
+const n30 = parseInt(await page.locator('.count').innerText(), 10);
+ok(n30 > 0 && n30 < 30, `filtre temps ≤ 30 min : ${n30} soupes`);
+ok(await page.locator('.chips .chip').count() === 2, 'deux puces de filtres actives');
+await page.click('.chips .chip:has-text("Soupe") button');
+await page.click('button:has-text("Tout effacer")');
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('669'));
+// ingrédient à inclure / exclure
+await page.fill('input[aria-label="Avec les ingrédients…"]', 'pomme de terre');
+await page.keyboard.press('Enter');
+const nPdt = parseInt(await page.locator('.count').innerText(), 10);
+ok(nPdt > 5 && nPdt < 669, `ingrédient « pomme de terre » : ${nPdt} recettes`);
+await page.fill('input[aria-label="Sans les ingrédients…"]', 'beurre');
+await page.keyboard.press('Enter');
+const nSans = parseInt(await page.locator('.count').innerText(), 10);
+ok(nSans < nPdt, `avec pomme de terre, sans beurre : ${nSans} recettes`);
+await page.click('button:has-text("Tout effacer")');
+
+// 3. fiche recette : Dahl (id 17597), portions, favori
+await page.fill('#q', 'dahl');
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('1 recette'));
+await page.click('.card-title a');
+await page.waitForSelector('#recipe-title');
+ok((await page.locator('#recipe-title').innerText()).startsWith('Dahl'), 'fiche recette ouverte');
+ok(await page.locator('.ingredients li').count() === 13, '13 ingrédients');
+ok(await page.locator('.steps li').count() === 7, '7 étapes');
+ok(/Validée par Annick Perrier/.test(await page.locator('.chip-ok').innerText()), 'badge « Validée par » (diététicienne)');
+const first = await page.locator('.ingredients li').first().innerText();
+await page.click('button[aria-label="Une portion de plus"]');
+await page.click('button[aria-label="Une portion de plus"]');
+const scaled = await page.locator('.ingredients li').first().innerText();
+ok(first.includes('250') && scaled.includes('500'), `portions 2→4 : « ${first.trim()} » → « ${scaled.trim()} »`);
+ok(/recalculées pour 4 portions/.test(await page.locator('.scaler ~ .hint, .panel .hint[role=status]').first().innerText()), 'avertissement : étapes non recalculées');
+await page.click('button:has-text("Réinitialiser")');
+ok((await page.locator('.ingredients li').first().innerText()).includes('250'), 'réinitialisation des portions');
+await page.click('button:has-text("Ajouter aux favoris")');
+ok(await page.locator('button[aria-pressed=true]:has-text("Dans mes favoris")').count() === 1, 'ajout aux favoris');
+await page.screenshot({ path: '/home/claude/shot-m-detail.png', fullPage: true });
+
+// 4. mode cuisine
+await page.click('a:has-text("Mode cuisine")');
+await page.waitForSelector('.cook');
+ok(/Étape 1 sur 7/.test(await page.locator('.cook-progress').innerText()), 'mode cuisine : étape 1 sur 7');
+await page.click('.cook-nav button:has-text("Suivant")');
+ok(/Étape 2 sur 7/.test(await page.locator('.cook-progress').innerText()), 'étape suivante');
+await page.keyboard.press('ArrowLeft');
+ok(/Étape 1 sur 7/.test(await page.locator('.cook-progress').innerText()), 'flèche gauche : étape précédente');
+for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+ok(await page.locator('.cook-nav a:has-text("Terminé")').isVisible(), 'dernière étape : bouton « Terminé »');
+await page.screenshot({ path: '/home/claude/shot-m-cook.png' });
+await page.click('.cook-top a:has-text("Quitter")');
+await page.waitForSelector('#recipe-title');
+ok(await page.locator('.cook').count() === 0, 'sortie du mode cuisine');
+
+// 5. retour liste : favori, scroll conservé
+await page.click('a:has-text("Toutes les recettes")');
+await page.waitForSelector('.grid');
+await page.click('.filters-toggle');
+await page.check('label.check:has-text("Mes favoris") input');
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('1 recette'));
+ok(true, 'filtre « Mes favoris »');
+
+// 6. recharge : le code est gardé pour la session (pas de nouvel écran de déblocage)
+await page.reload();
+await page.waitForSelector('.grid .card');
+ok(true, 'rechargement sans ressaisir le code (session)');
+
+// 7. bureau + sombre
+const desk = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' });
+await desk.goto(URL0 + '#k=' + encodeURIComponent(CODE));
+await desk.waitForSelector('.grid .card');
+ok(!(await desk.evaluate(() => location.hash)).includes('k='), 'code retiré de l’adresse après lecture (#k=…)');
+await desk.screenshot({ path: '/home/claude/shot-d-dark.png' });
+const light = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
+await light.goto(URL0 + '#k=' + encodeURIComponent(CODE));
+await light.waitForSelector('.grid .card');
+await light.screenshot({ path: '/home/claude/shot-d-light.png' });
+
+console.log(errors.length ? 'ERREURS JS :\n' + errors.join('\n') : 'Aucune erreur JavaScript');
+if (errors.length) failed++;
+await browser.close();
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,13 @@
+{
+  "name": "feux-follets-recettes",
+  "version": "1.0.0",
+  "description": "Catalogue de recettes hypoprotidiques des Feux Follets — contenu chiffré, administrable, intégrable à Yapla.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/unit.mjs",
+    "build": "node tools/build.mjs",
+    "images": "node tools/rapatrier-images.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

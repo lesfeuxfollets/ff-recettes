@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "revision": 1,
+  "generated": "2026-12-06T12:19:35.981Z",
+  "wraps": {
+    "reader": {
+      "kdf": "PBKDF2-SHA256",
+      "iter": 600000,
+      "salt": "WHAIzf/vZZ/1tcvGPwfAcQ==",
+      "iv": "29JNJ5Mg/fKoWDq3",
+      "ct": "BvD22oTEDoE/PFjVxwUBysBxTq1E0XgExLfERGmiTA/iwtGB+6CXhZ3eOkacssfU"
+    },
+    "admin": {
+      "kdf": "PBKDF2-SHA256",
+      "iter": 600000,
+      "salt": "XOhtYR4gzFB3kALY1zg9tQ==",
+      "iv": "EuUPZWpoxnc6OKCT",
+      "ct": "beW/VtfxC1XSgetpbhLEPU5ykSqCFWbXx2ODzUwgj1xeOxBeH1M9H49FBLDJiKyO"
+    }
+  },
+  "files": {
+    "data": "data.enc",
+    "admin": "admin.enc"
+  },
+  "images": []
+}
