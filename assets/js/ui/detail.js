@@ -2,6 +2,7 @@
 import { ctx, h, icon, media, imageUrl, session, toast, dialog } from './common.js';
 import { favs } from './favs.js';
 import { coverOf } from '../lib/db.js';
+import { artKey } from '../lib/art.js';
 import { totalTime, fmtMin, parseServings, scaleIngredient, pheParts, plural, formatQty } from '../lib/text.js';
 
 const servingsKey = (r) => 'serv.' + r.id;
@@ -57,7 +58,7 @@ export function renderDetail(r) {
   root.append(h('header', { class: 'recipe-head' }, title, badges));
   root.append(h('p', { class: 'print-only' }, s.title + ' — ' + s.footer));
 
-  if (cover) root.append(h('div', { class: 'recipe-hero' }, media(cover, { kind: 'full', alt: ctx.db.images[cover]?.alt || 'Photo : ' + r.title, course: r.course })));
+  root.append(h('div', { class: 'recipe-hero' + (cover ? '' : ' art-only') }, media(cover, { kind: 'full', alt: cover ? ctx.db.images[cover]?.alt || 'Photo : ' + r.title : '', art: artKey(r, ctx.db.lists) })));
 
   const facts = [
     ['Préparation', fmtMin(r.prep_time), 'clock'], ['Cuisson', fmtMin(r.cook_time), 'clock'], ['Repos / autre', fmtMin(r.other_time), 'clock'],

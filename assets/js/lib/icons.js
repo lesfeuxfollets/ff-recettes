@@ -1,6 +1,6 @@
 // Icônes d'interface (traits, 24×24) et illustrations de remplacement par type de plat.
-import { svg } from './dom.js';
-import { iconForCourse } from './db.js';
+import { svg, h } from './dom.js';
+import { ART, ART_KEYS } from './art.js';
 
 const P = {
   search: ['circle:11,11,7', 'path:M21 21l-4.35-4.35'],
@@ -60,38 +60,23 @@ export function icon(name, { size = 20, cls = '', label = null } = {}) {
 }
 export const ICON_NAMES = Object.keys(P);
 
-// Illustrations simples (120×90) affichées quand une recette n'a pas de photo.
-const ART = {
-  dessert: ['path:M30 52h60l-6 26a6 6 0 0 1-6 4H42a6 6 0 0 1-6-4z|fill', 'path:M26 52c0-14 10-20 20-20 4-8 22-8 26 0 10 0 22 6 22 20z|soft', 'circle:60,24,5|fill', 'path:M60 19c0-6 4-9 9-10|line'],
-  pain: ['path:M20 62c-8-2-10-18 4-26 10-6 62-6 72 0 14 8 12 24 4 26v10a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4z|soft', 'path:M44 38l6 12M62 36l6 12M80 38l6 12|line'],
-  soupe: ['path:M18 46h84c0 24-16 36-42 36S18 70 18 46z|soft', 'path:M12 46h96|line', 'path:M44 14c-4 6 4 10 0 16M64 12c-4 6 4 10 0 16M84 14c-4 6 4 10 0 16|line'],
-  salade: ['path:M16 48h88c0 22-16 34-44 34S16 70 16 48z|soft', 'path:M36 48c-4-14 6-24 18-22 2-8 18-10 22 0 12-2 18 10 10 22|fill', 'path:M60 28v20|line'],
-  boisson: ['path:M38 18h44l-6 58a6 6 0 0 1-6 5H50a6 6 0 0 1-6-5z|soft', 'path:M40 36h40|line', 'path:M70 8l-8 30|line'],
-  sauce: ['path:M40 30h40v8a6 6 0 0 1-6 6H46a6 6 0 0 1-6-6z|fill', 'path:M44 44h32l4 34a6 6 0 0 1-6 6H46a6 6 0 0 1-6-6z|soft', 'path:M52 58h16|line'],
-  plat: ['circle:60,48,30|soft', 'circle:60,48,18|line', 'path:M14 24v50M10 24v14a4 4 0 0 0 8 0V24|line', 'path:M106 24c-6 6-6 22 0 30v20|line'],
-  couverts: ['path:M40 14v62M32 14v16a8 8 0 0 0 16 0V14|line', 'path:M82 14c-8 8-8 28 0 36v26|line', 'circle:60,46,26|soft'],
-};
-export function placeholderArt(course, lists) {
-  const key = iconForCourse(course, lists);
-  const el = svg('svg', { viewBox: '0 0 120 90', class: 'art', 'aria-hidden': 'true', focusable: 'false' });
-  for (const spec of ART[key] || ART.couverts) {
-    const [shape, mode] = spec.split('|');
-    const i = shape.indexOf(':');
-    const kind = shape.slice(0, i);
-    const v = shape.slice(i + 1);
-    const cls = 'art-' + (mode || 'line');
-    if (kind === 'path') el.append(svg('path', { d: v, class: cls }));
-    else if (kind === 'circle') { const [cx, cy, r] = v.split(','); el.append(svg('circle', { cx, cy, r, class: cls })); }
+// Illustrations vectorielles de remplacement (voir art.js) : insérées via DOMParser, jamais par innerHTML.
+const tpl = new Map();
+export function placeholderArt(key) {
+  let t = tpl.get(key);
+  if (!t) {
+    const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150">${ART[key] || ART.plat}</svg>`, 'image/svg+xml');
+    t = doc.documentElement;
+    tpl.set(key, t);
   }
+  const el = document.importNode(t, true);
+  el.setAttribute('class', 'art');
+  el.setAttribute('aria-hidden', 'true');
+  el.setAttribute('focusable', 'false');
   return el;
 }
-export const COURSE_ICON_KEYS = Object.keys(ART);
+export { ART_KEYS };
 
-// Logo par défaut : une petite flamme (clin d'œil aux « feux follets »).
-export function logoMark(size = 36) {
-  const el = svg('svg', { viewBox: '0 0 48 48', width: size, height: size, 'aria-hidden': 'true', focusable: 'false', class: 'logo-mark' });
-  el.append(svg('circle', { cx: 24, cy: 24, r: 23, class: 'logo-bg' }));
-  el.append(svg('path', { d: 'M24 8c1 6 9 9 9 19a9 9 0 0 1-18 0c0-4 2-6 4-8 0 4 2 5 3 5-1-6-1-11 2-16z', class: 'logo-flame' }));
-  el.append(svg('circle', { cx: 24, cy: 32, r: 3, class: 'logo-core' }));
-  return el;
-}
+// Logo de l'association (fichier public : il doit pouvoir s'afficher avant le déblocage du contenu).
+export const logoLff = ({ cls = '', alt = '' } = {}) =>
+  h('img', { class: 'logo-lff ' + cls, src: 'assets/img/logo-lff.png', alt, width: 434, height: 251, decoding: 'async' });

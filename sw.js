@@ -3,8 +3,8 @@
    - manifest.json du contenu : réseau d'abord (pour voir les mises à jour), cache en secours ;
    - data.enc et images chiffrées : cache d'abord (les URL changent à chaque révision) ;
    - admin.enc n'est jamais mis en cache. Tout ce qui est stocké reste chiffré. */
-const VERSION = 'ff-v1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'assets/css/app.css', 'assets/css/admin.css', 'assets/img/icon.svg',
+const VERSION = 'ff-v2';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'assets/css/app.css', 'assets/css/admin.css', 'assets/img/logo-lff.png', 'assets/img/icon-192.png', 'assets/js/lib/art.js',
   'assets/js/main.js', 'assets/js/lib/crypto.js', 'assets/js/lib/bundle.js', 'assets/js/lib/db.js', 'assets/js/lib/text.js', 'assets/js/lib/dom.js',
   'assets/js/lib/icons.js', 'assets/js/lib/color.js', 'assets/js/lib/kv.js', 'assets/js/ui/common.js', 'assets/js/ui/reader.js', 'assets/js/ui/detail.js', 'assets/js/ui/favs.js'];
 

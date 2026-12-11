@@ -11,10 +11,11 @@ export const DEFAULT_SETTINGS = {
   disclaimer: 'Les informations de ces fiches sont données à titre indicatif et ne remplacent pas l’avis de votre équipe médicale et de votre diététicien(ne).',
   accent: '#da8f24',
   logo: null,
+  header: 'auto',   // « auto » : en-tête masqué quand l'outil est affiché dans Yapla (iframe) ; « always » / « never »
   siteUrl: 'https://www.phenylcetonurie.org',
-  phecileUrl: 'https://phécile.fr',
-  phecileLabel: 'Calculer mes parts de Phé avec Phécile',
-  features: { favorites: true, cookMode: true, scaler: true, print: true, share: true, nutrition: true, validated: true, notes: true, gallery: true },
+  phecileUrl: 'https://phecile.fr/',
+  phecileLabel: 'Calculer mes parts de Phé avec Phé-cile',
+  features: { fullscreen: true, favorites: true, cookMode: true, scaler: true, print: true, share: true, nutrition: true, validated: true, notes: true, gallery: true },
 };
 
 export const DEFAULT_SKILLS = ['Débutant', 'Facile', 'Modéré', 'Avancé'];
@@ -35,7 +36,7 @@ export function blankRecipe(db) {
   const now = new Date().toISOString();
   return {
     id: nextRecipeId(db), title: '', intro: '', course: '', skill: '', prep_time: null, cook_time: null, other_time: null,
-    servings: null, yield: null, tags: [], validated_by: '', note: '',
+    servings: null, yield: null, tags: [], validated_by: '', note: '', art: '',
     nutrition: { phe_mg: null, protein_g: null, kcal: null },
     cover: null, gallery: [], ingredients: [{ amount: '', measurement: '', ingredient: '', notes: '' }],
     steps: [{ description: '', image: null }], published: true, date: now, updated: now,
@@ -73,6 +74,9 @@ export function sanitizeDb(db) {
   const base = emptyDb();
   db.schema = SCHEMA;
   db.settings = { ...base.settings, ...(db.settings || {}), features: { ...base.settings.features, ...((db.settings || {}).features || {}) } };
+  // ancienne adresse de Phécile enregistrée dans d'anciens paquets (avec accent) : remplacée par la bonne
+  if (/ph(é|e\u0301|%C3%A9)cile/i.test(db.settings.phecileUrl || '') || /xn--phcile/i.test(db.settings.phecileUrl || '')) db.settings.phecileUrl = DEFAULT_SETTINGS.phecileUrl;
+  if (/^Calculer mes parts de Phé avec Phécile$/.test(db.settings.phecileLabel || '')) db.settings.phecileLabel = DEFAULT_SETTINGS.phecileLabel;
   db.lists = { courses: [], skills: [...DEFAULT_SKILLS], ...(db.lists || {}) };
   db.images = db.images || {};
   db.recipes = (db.recipes || []).map((r) => ({ ...blankRecipe({ recipes: [] }), ...r, nutrition: { phe_mg: null, protein_g: null, kcal: null, ...(r.nutrition || {}) } }));
@@ -91,22 +95,13 @@ export function readerView(db) {
   return view;
 }
 
-// Icône par défaut d'un type de plat, d'après son nom.
-export function iconForCourse(name, lists) {
-  const hit = (lists?.courses || []).find((c) => c.name === name && c.icon);
-  if (hit) return hit.icon;
-  const n = String(name || '').toLowerCase();
-  const rules = [
-    [/gâteau|gateau|biscuit|tarte|crumble|crêpe|crepe|gaufre|beignet|friandise|dessert|crème|creme|flan|mousse|fruit|glace|petit d/, 'dessert'],
-    [/pain|pâte|pate\b|pizza|casse|brioche/, 'pain'],
-    [/soupe|potage|bouillon/, 'soupe'],
-    [/salade|entrée|entree|apéritif|aperitif|légume|legume|garniture/, 'salade'],
-    [/boisson|jus|lait/, 'boisson'],
-    [/sauce|fromage/, 'sauce'],
-    [/plat|viande|poisson/, 'plat'],
-  ];
-  for (const [re, icon] of rules) if (re.test(n)) return icon;
-  return 'couverts';
+// Image de couverture : celle choisie, sinon la première image d'étape, sinon la première photo de la galerie.
+export function coverOf(r, images) {
+  const ok = (id) => id && (!images || images[id]);
+  if (ok(r.cover)) return r.cover;
+  const st = (r.steps || []).map((s) => s.image).find(ok);
+  if (st) return st;
+  return (r.gallery || []).find(ok) || null;
 }
 
 // Représentation canonique d'une recette (clés triées, lignes vides retirées, sans date de modification) pour détecter les vrais changements.
@@ -116,13 +111,4 @@ export function recipeSignature(r) {
   c.steps = (r.steps || []).filter((s) => s.description || s.image);
   return JSON.stringify(c, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
-}
-
-// Image de couverture : celle choisie, sinon la première image d'étape, sinon la première photo de la galerie.
-export function coverOf(r, images) {
-  const ok = (id) => id && (!images || images[id]);
-  if (ok(r.cover)) return r.cover;
-  const st = (r.steps || []).map((s) => s.image).find(ok);
-  if (st) return st;
-  return (r.gallery || []).find(ok) || null;
 }

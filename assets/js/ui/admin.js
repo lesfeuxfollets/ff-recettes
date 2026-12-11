@@ -5,7 +5,7 @@ import { createZip } from '../lib/zip.js';
 import { exportXlsx, importXlsx } from '../lib/exchange.js';
 import { emptyDb, blankRecipe, usedImageIds, DEFAULT_SETTINGS } from '../lib/db.js';
 import { download } from '../lib/dom.js';
-import { logoMark } from '../lib/icons.js';
+import { logoLff } from '../lib/icons.js';
 import { ctx, h, icon, load, toast, dialog, confirmBox, applyTheme, forgetImageUrls } from './common.js';
 import { A, startState, changes, touch, saveDraft, loadDraft, dropDraft, restoreDraft, resetToPublished } from './admin-state.js';
 import { field, text, uid, copyText, iconBtn } from './admin-ui.js';
@@ -50,7 +50,7 @@ export async function startAdmin(app, { readerState, onReaderCode }) {
         app.replaceChildren(loginView(err.code === 'BAD_SECRET' ? 'Mot de passe incorrect.' : 'Connexion impossible : ' + err.message));
         document.getElementById('apw')?.focus();
       }
-    } }, logoMark(52), h('h1', { style: { fontSize: '1.4rem' } }, 'Administration'),
+    } }, logoLff({ cls: 'logo-big', alt: 'Les Feux Follets' }), h('h1', { style: { fontSize: '1.4rem' } }, 'Administration'),
       h('p', {}, 'Espace réservé aux administrateurs des recettes.'),
       h('div', { class: 'field' }, h('label', { for: 'apw' }, 'Mot de passe administrateur'), h('div', { class: 'pwd' }, input, eye)),
       h('p', { id: 'apw-err', class: 'error', role: 'alert' }, error || ''),
@@ -97,7 +97,7 @@ export async function startAdmin(app, { readerState, onReaderCode }) {
     A.listeners.add(onChange);
     app.replaceChildren(
       h('a', { class: 'skip', href: '#main', onClick: (e) => { e.preventDefault(); main.focus(); } }, 'Aller au contenu'),
-      h('header', { class: 'top' }, h('div', { class: 'wrap' }, h('a', { class: 'brand', href: '#/admin' }, logoMark(36), h('div', {}, h('h1', {}, 'Administration'), h('small', {}, A.db.settings.title))), status,
+      h('header', { class: 'top' }, h('div', { class: 'wrap' }, h('a', { class: 'brand', href: '#/admin' }, logoLff(), h('div', {}, h('h1', {}, 'Administration'), h('small', {}, A.db.settings.title))), status,
         h('div', { class: 'tools' }, h('a', { class: 'btn btn-small', href: '#/' }, icon('eye', { size: 16 }), 'Voir l’application'),
           h('button', { type: 'button', class: 'btn btn-small', onClick: async () => {
             if (changes().total && !(await confirmBox('Des modifications ne sont pas publiées. Elles restent enregistrées dans un brouillon sur cet appareil. Se déconnecter ?', { ok: 'Se déconnecter' }))) return;

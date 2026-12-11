@@ -1,7 +1,7 @@
 // Point d'entrée : charge le manifeste, déverrouille le contenu (code de déblocage) puis lance la lecture ou l'administration.
 import { openReader, openReaderWithKey } from './lib/bundle.js';
 import { kvGet, kvSet, kvDel } from './lib/kv.js';
-import { logoMark } from './lib/icons.js';
+import { logoLff } from './lib/icons.js';
 import { ctx, load, loadManifest, applyTheme, applyScale, session, h, icon } from './ui/common.js';
 import { startReader } from './ui/reader.js';
 
@@ -13,7 +13,7 @@ let readerState = null; // { db, dekR } une fois le contenu déverrouillé
 const isAdminHash = () => location.hash.startsWith('#/admin');
 
 function fatal(msg) {
-  app.replaceChildren(h('main', {}, h('div', { class: 'unlock', role: 'alert' }, logoMark(48), h('h1', { style: { fontSize: '1.3rem' } }, 'Recettes indisponibles'), h('p', {}, msg),
+  app.replaceChildren(h('main', {}, h('div', { class: 'unlock', role: 'alert' }, logoLff({ cls: 'logo-big', alt: 'Les Feux Follets' }), h('h1', { style: { fontSize: '1.3rem' } }, 'Recettes indisponibles'), h('p', {}, msg),
     h('button', { type: 'button', class: 'btn btn-primary', onClick: () => location.reload() }, 'Réessayer'))));
 }
 
@@ -33,14 +33,14 @@ function unlockView(error, busy) {
     app.replaceChildren(unlockView(null, true));
     try { await unlock(code, remember.checked); } catch (err) { app.replaceChildren(unlockView(err.code === 'BAD_SECRET' || err.code === 'BAD_KEY' ? 'Code incorrect. Vérifiez-le dans votre espace adhérent.' : 'Impossible de charger le contenu : ' + err.message)); document.getElementById('code')?.focus(); }
   } },
-    logoMark(52),
-    h('h1', { style: { fontSize: '1.4rem' } }, 'Recettes des Feux Follets'),
+    logoLff({ cls: 'logo-big', alt: 'Les Feux Follets' }),
+    h('h1', { style: { fontSize: '1.4rem' } }, 'Recettes hypoprotidiques'),
     h('p', { id: 'code-help' }, 'Espace réservé aux adhérents. Saisissez le code de déblocage indiqué dans votre espace adhérent.'),
     h('div', { class: 'field' }, h('label', { for: 'code' }, 'Code de déblocage'), h('div', { class: 'pwd' }, input, eye)),
     h('label', { class: 'check', for: 'remember' }, remember, h('span', {}, 'Mémoriser sur cet appareil')),
     h('p', { id: 'code-err', class: 'error', role: 'alert' }, error || ''),
     h('button', { type: 'submit', class: 'btn btn-primary', disabled: !!busy }, busy ? 'Déblocage en cours…' : 'Débloquer'),
-    h('p', { class: 'hint', style: { marginTop: '.5rem' } }, h('a', { class: 'bigtarget', href: '#/admin' }, 'Administration')));
+    h('p', { class: 'hint', style: { marginTop: '.5rem' } }, ctx.embedded ? null : h('a', { class: 'bigtarget', href: '#/admin' }, 'Administration')));
   return h('main', {}, form);
 }
 

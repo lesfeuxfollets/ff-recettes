@@ -4,6 +4,7 @@ import { favs } from './favs.js';
 import { renderDetail, renderCook } from './detail.js';
 import { normalize, totalTime, fmtMin, plural } from '../lib/text.js';
 import { coverOf } from '../lib/db.js';
+import { artKey } from '../lib/art.js';
 import { debounce } from '../lib/dom.js';
 
 const PAGE = 24;
@@ -75,7 +76,7 @@ function card(r) {
   const cover = coverOf(r, ctx.db.images);
   const li = h('li');
   const art = h('article', { class: 'card' },
-    media(cover, { kind: 'thumb', alt: '', course: r.course }),
+    media(cover, { kind: 'thumb', alt: '', art: artKey(r, ctx.db.lists) }),
     h('div', { class: 'card-body' },
       h('h3', { class: 'card-title' }, h('a', { href: '#/r/' + r.id }, r.title)),
       h('ul', { class: 'meta' },
@@ -110,7 +111,7 @@ export function listView() {
   for (const r of ctx.db.recipes) for (const t of r.tags || []) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
 
   const root = h('div', { class: 'wrap' });
-  const hero = h('section', { class: 'hero', 'aria-labelledby': 'hero-t' }, h('h2', { id: 'hero-t' }, 'Les recettes'), h('p', {}, s.welcome));
+  const hero = h('section', { class: 'hero', 'aria-labelledby': 'hero-t', hidden: !s.welcome }, h('h2', { id: 'hero-t' }, 'Les recettes'), h('p', {}, s.welcome));
   const q = h('input', { id: 'q', type: 'search', value: S.q, placeholder: 'Rechercher…', autocomplete: 'off', enterkeyhint: 'search' });
   const toggle = h('button', { type: 'button', class: 'btn filters-toggle', 'aria-expanded': 'false', 'aria-controls': 'filters' }, icon('sliders', { size: 18 }), h('span', { class: 'lbl' }, 'Filtres'));
   root.append(hero, h('form', { class: 'searchbar', role: 'search', onSubmit: (e) => e.preventDefault() },
@@ -205,7 +206,7 @@ export function listView() {
     count.textContent = `${list.length} ${plural(list.length, 'recette', 'recettes')}` + (S.q.trim() ? ` pour « ${S.q.trim()} »` : '');
     const n = activeCount();
     toggle.querySelector('.lbl').textContent = n ? `Filtres (${n})` : 'Filtres';
-    hero.hidden = !!(n || S.q.trim());
+    hero.hidden = !s.welcome || !!(n || S.q.trim());
     more.replaceChildren();
     if (!list.length) {
       grid.replaceChildren();
@@ -246,20 +247,36 @@ export function startReader(app) {
   buildIndex();
   const s = ctx.db.settings;
   const main = h('main', { id: 'main', tabindex: '-1' });
+  const showHeader = s.header === 'always' || (s.header !== 'never' && !ctx.embedded);
   const sizeBtn = (label, dir, txt) => h('button', { type: 'button', class: 'btn btn-small', 'aria-label': label, onClick: () => bumpScale(dir) }, txt);
-  const tools = h('div', { class: 'tools no-print' }, sizeBtn('Réduire la taille du texte', -1, 'A−'), sizeBtn('Augmenter la taille du texte', 1, 'A+'));
-  if (ctx.embedded) tools.append(h('a', { class: 'btn btn-small', href: location.pathname + location.search, target: '_blank', rel: 'noopener', title: 'Ouvrir dans un nouvel onglet (le code de déblocage vous sera redemandé)' }, icon('expand', { size: 16 }), h('span', { class: 'visually-hidden' }, 'Ouvrir en plein écran'), h('span', { 'aria-hidden': 'true' }, 'Plein écran')));
+  const sizeBtns = [sizeBtn('Réduire la taille du texte', -1, 'A−'), sizeBtn('Augmenter la taille du texte', 1, 'A+')];
+  // « Plein écran » (dans Yapla) : ouvre l'outil dans un nouvel onglet en lui transmettant le code de déblocage (dans la partie # de l'adresse :
+  // elle n'est jamais envoyée au serveur, et l'outil la retire de la barre d'adresse dès qu'il l'a lue).
+  const openFull = () => {
+    const code = session.get('k');
+    window.open(location.origin + location.pathname + location.search + (code ? '#k=' + encodeURIComponent(code) : ''), '_blank', 'noopener');
+  };
+  if (ctx.embedded && s.features.fullscreen !== false) {
+    sizeBtns.push(h('button', { type: 'button', class: 'btn btn-small', 'aria-label': 'Plein écran (s’ouvre dans un nouvel onglet)', onClick: openFull }, icon('expand', { size: 16 }), 'Plein écran'));
+  }
   const banner = h('div', { class: 'offline-banner no-print', role: 'status', hidden: navigator.onLine !== false }, 'Vous êtes hors connexion : les recettes déjà consultées restent disponibles.');
   window.addEventListener('online', () => { banner.hidden = true; });
   window.addEventListener('offline', () => { banner.hidden = false; });
+  // dans l'iframe Yapla : ni lien d'administration, ni mode hors connexion (inutiles et sans effet dans ce contexte)
+  const links = [s.siteUrl ? h('a', { href: s.siteUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Site de l’association') : null,
+    !ctx.embedded && 'serviceWorker' in navigator ? h('button', { type: 'button', class: 'linklike', onClick: prepareOffline }, 'Utiliser hors connexion') : null,
+    !ctx.embedded ? h('a', { href: '#/admin' }, 'Administration') : null].filter(Boolean);
   const foot = h('footer', { class: 'foot wrap' },
-    h('p', {}, s.footer),
-    h('p', {}, s.disclaimer),
-    h('nav', { 'aria-label': 'Liens' }, s.siteUrl ? [h('a', { href: s.siteUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Site de l’association'), ' · '] : null,
-      'serviceWorker' in navigator ? [h('button', { type: 'button', class: 'linklike', onClick: prepareOffline }, 'Utiliser hors connexion'), ' · '] : null,
-      h('a', { href: '#/admin' }, 'Administration')));
-  app.replaceChildren(h('a', { class: 'skip', href: '#main', onClick: (e) => { e.preventDefault(); main.focus(); } }, 'Aller au contenu'),
-    h('header', { class: 'top' }, h('div', { class: 'wrap' }, brand(s), tools)), banner, main, foot);
+    s.footer ? h('p', {}, s.footer) : null,
+    s.disclaimer ? h('p', {}, s.disclaimer) : null,
+    links.length ? h('nav', { 'aria-label': 'Liens' }, links.flatMap((l, i) => (i ? [' · ', l] : [l]))) : null);
+  // en-tête : logo + titre (hors Yapla) ; sinon un titre masqué visuellement (pour les lecteurs d'écran) et une barre discrète de taille du texte
+  const head = showHeader
+    ? [h('header', { class: 'top' }, h('div', { class: 'wrap' }, brand(s), h('div', { class: 'tools no-print' }, sizeBtns)))]
+    : [h('header', { class: 'visually-hidden' }, h('h1', {}, s.title)),
+       h('div', { class: 'wrap minibar no-print' }, h('span', { class: 'hint', id: 'txtsize' }, 'Taille du texte'), h('span', { role: 'group', 'aria-labelledby': 'txtsize', class: 'tools' }, sizeBtns))];
+  app.replaceChildren(h('a', { class: 'skip', href: '#main', onClick: (e) => { e.preventDefault(); main.focus(); } }, 'Aller au contenu'), ...head, banner, main, foot);
+  document.body.classList.toggle('no-header', !showHeader);
   document.body.classList.toggle('embedded', ctx.embedded);
   document.title = s.title;
 

@@ -17,7 +17,7 @@ page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resourc
 // 1. écran de déblocage : mauvais code puis bon code
 await page.goto(URL0);
 await page.waitForSelector('#code');
-ok(await page.locator('h1').first().innerText() === 'Recettes des Feux Follets', 'écran de déblocage affiché');
+ok(await page.locator('h1').first().innerText() === 'Recettes hypoprotidiques' && await page.locator('img.logo-lff').count() === 1, 'écran de déblocage affiché avec le logo de l’association');
 await page.fill('#code', 'AAAAA-BBBBB-CCCCC-DDDDD');
 await page.click('button[type=submit]');
 await page.waitForSelector('.error:not(:empty)');
@@ -76,6 +76,7 @@ ok(first.includes('250') && scaled.includes('500'), `portions 2→4 : « ${first
 ok(/recalculées pour 4 portions/.test(await page.locator('.scaler ~ .hint, .panel .hint[role=status]').first().innerText()), 'avertissement : étapes non recalculées');
 await page.click('button:has-text("Réinitialiser")');
 ok((await page.locator('.ingredients li').first().innerText()).includes('250'), 'réinitialisation des portions');
+ok((await page.locator('a:has-text("Phé-cile")').getAttribute('href')) === 'https://phecile.fr/', 'lien Phécile corrigé : https://phecile.fr/');
 await page.click('button:has-text("Ajouter aux favoris")');
 ok(await page.locator('button[aria-pressed=true]:has-text("Dans mes favoris")').count() === 1, 'ajout aux favoris');
 await page.screenshot({ path: '/home/claude/shot-m-detail.png', fullPage: true });

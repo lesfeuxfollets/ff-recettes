@@ -167,3 +167,28 @@ test('collage rapide : lignes d’ingrédients et étapes', () => {
   assert.deepEqual(parseSteps('Couper.\n\nCuire.'), ['Couper.', 'Cuire.']);
   assert.deepEqual(parseSteps('Couper\nCuire'), ['Couper', 'Cuire']);
 });
+
+import { artKey, ART, ART_LABELS, ART_KEYS, artKeyForCourse } from '../assets/js/lib/art.js';
+test('illustrations : toutes décrites, et choix automatique cohérent', () => {
+  assert.ok(ART_KEYS.length >= 30);
+  for (const k of ART_KEYS) assert.ok(ART_LABELS[k], 'libellé manquant : ' + k);
+  const lists = { courses: [{ name: 'Soupe', icon: '' }, { name: 'Plat', icon: '' }, { name: 'Boisson', icon: '' }, { name: 'Pâte et Pain', icon: '' }, { name: 'Purs fruits', icon: '' }, { name: 'Légumes', icon: '' }, { name: 'Glace', icon: '' }, { name: 'Biscuits, bouchées', icon: '' }, { name: 'Sauce', icon: '' }] };
+  const k = (title, course = '', extra = {}) => artKey({ title, course, tags: [], ...extra }, lists);
+  assert.equal(k('Soupe de carottes', 'Soupe'), 'soupe');
+  assert.equal(k('Gratin de pommes de terre', 'Plat'), 'gratin');
+  assert.equal(k('Pizza aux légumes', 'Plat'), 'pizza');
+  assert.equal(k('Spaguettis frites', 'Plat'), 'pates');
+  assert.equal(k('Courgettes à la crème', 'Plat'), 'courgette');   // « crème » ignorée pour un plat salé
+  assert.equal(k('Navets glacés', 'Plat'), 'legumes');             // « glacés » ≠ glace
+  assert.equal(k('Petits choux', 'Biscuits, bouchées'), 'biscuit'); // le type de plat l'emporte sur un titre ambigu
+  assert.equal(k('Arc en ciel', 'Boisson'), 'boisson');
+  assert.equal(k('Pannetone', 'Pâte et Pain'), 'pain');
+  assert.equal(k('Compote de pommes', 'Purs fruits'), 'compote');
+  assert.equal(k('Pomme au miel', 'Purs fruits'), 'fruits');
+  assert.equal(k('Chou-fleur à l’étouffée au jus de tomates', 'Légumes'), 'chou');
+  assert.equal(k('Recette mystère', 'Plat'), 'plat');
+  assert.equal(k('Recette mystère', ''), 'plat');
+  assert.equal(k('Soupe', 'Soupe', { art: 'glace' }), 'glace');     // choix manuel
+  assert.equal(artKey({ title: 'Soupe', course: 'Soupe' }, { courses: [{ name: 'Soupe', icon: 'pain' }] }), 'pain'); // illustration imposée au type de plat
+  assert.equal(artKeyForCourse('Gâteau d\'anniversaire', lists), 'gateau');
+});

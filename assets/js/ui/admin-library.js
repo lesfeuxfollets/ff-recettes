@@ -4,7 +4,8 @@ import { A, touch } from './admin-state.js';
 import { field, text, textarea, select, bindText, bindCheck, checkField, iconBtn, promptBox, uid } from './admin-ui.js';
 import { processImage } from '../lib/imgproc.js';
 import { newImageId, usedImageIds, cleanTags, DEFAULT_SETTINGS } from '../lib/db.js';
-import { COURSE_ICON_KEYS, placeholderArt } from '../lib/icons.js';
+import { placeholderArt } from '../lib/icons.js';
+import { ART_KEYS, ART_LABELS, artKeyForCourse } from '../lib/art.js';
 import { contrast, paletteFor, hexToRgb } from '../lib/color.js';
 import { normalize } from '../lib/text.js';
 import { debounce } from '../lib/dom.js';
@@ -197,9 +198,9 @@ export function listsView() {
           if (list.some((x, k) => k !== i && x.name === nameIn.value.trim()) && !(await confirmBox(`« ${nameIn.value.trim()} » existe déjà : fusionner les deux types de plat ?`, { ok: 'Fusionner' }))) { nameIn.value = old; return; }
           if (renameIn('course', list, i, nameIn.value)) { touch(); drawCourses(); }
         });
-        const ic = select([['', 'Automatique'], ...COURSE_ICON_KEYS], c.icon || '', { id: uid(), 'aria-label': 'Illustration de ' + c.name });
+        const ic = select([['', 'Automatique'], ...ART_KEYS.map((k) => [k, ART_LABELS[k]])], c.icon || '', { id: uid(), 'aria-label': 'Illustration de ' + c.name });
         ic.addEventListener('change', () => { c.icon = ic.value; touch(); drawCourses(); });
-        const prev = h('span', { class: 'art-prev', 'aria-hidden': 'true' }, placeholderArt(c.name, A.db.lists));
+        const prev = h('span', { class: 'art-prev', 'aria-hidden': 'true' }, placeholderArt(artKeyForCourse(c.name, A.db.lists)));
         return h('tr', {}, h('td', {}, nameIn), h('td', {}, prev, ic), h('td', {}, String(usage('course', c.name))),
           h('td', { class: 'row-actions' },
             iconBtn('arrowUp', 'Monter', () => { if (move(list, i, -1)) { touch(); drawCourses(); } }), iconBtn('arrowDown', 'Descendre', () => { if (move(list, i, 1)) { touch(); drawCourses(); } }),
@@ -263,7 +264,7 @@ export function listsView() {
 }
 
 // ---------- réglages ----------
-const FEATURES = [['favorites', 'Favoris (enregistrés sur l’appareil)'], ['cookMode', 'Mode cuisine (étape par étape)'], ['scaler', 'Ajustement du nombre de portions'], ['print', 'Impression'],
+const FEATURES = [['fullscreen', 'Bouton « Plein écran » dans Yapla (ouvre l’outil dans un nouvel onglet, code transmis)'], ['favorites', 'Favoris (enregistrés sur l’appareil)'], ['cookMode', 'Mode cuisine (étape par étape)'], ['scaler', 'Ajustement du nombre de portions'], ['print', 'Impression'],
   ['share', 'Partage du lien (hors Yapla)'], ['nutrition', 'Valeurs nutritionnelles (Phé, protéines, énergie)'], ['validated', 'Badge « Validée par … »'], ['notes', 'Notes et remerciements'], ['gallery', 'Photos supplémentaires']];
 
 export function settingsView() {
@@ -298,6 +299,7 @@ export function settingsView() {
       field('Bas de page', bindText(text({ id: uid() }), s, 'footer', ch)),
       field('Avertissement (bas de page)', bindText(textarea({ id: uid(), rows: 3 }), s, 'disclaimer', ch))),
     h('section', { class: 'panel' }, h('h3', {}, 'Apparence'),
+      (() => { const sel = select([['auto', 'Automatique : masqué dans Yapla, affiché sur la page de l’outil'], ['always', 'Toujours affiché'], ['never', 'Toujours masqué']], s.header || 'auto', { id: uid() }); sel.addEventListener('change', () => { s.header = sel.value; ch(); }); return field('En-tête (logo et titre)', sel, 'Dans Yapla, la page a déjà son propre en-tête : le mode automatique le masque.'); })(),
       h('div', { class: 'color-row' }, field('Couleur de marque', hex), h('div', { class: 'field' }, h('label', { for: color.id }, 'Sélecteur'), color)), info,
       h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Logo'), logoBox)),
     h('section', { class: 'panel' }, h('h3', {}, 'Liens'),

@@ -2,6 +2,7 @@
 import { writeXlsx, readXlsx } from './xlsx.js';
 import { normalize } from './text.js';
 import { cleanTags, nextRecipeId, newImageId, recipeSignature } from './db.js';
+import { ART, ART_LABELS } from './art.js';
 
 const RECIPE_COLS = [
   ['id', 'ID', 8, ['id']],
@@ -23,6 +24,7 @@ const RECIPE_COLS = [
   ['kcal', 'Énergie (kcal/portion)', 12, ['energie kcal portion', 'energie', 'kcal']],
   ['cover', 'Image de couverture', 30, ['image de couverture', 'couverture']],
   ['gallery', 'Photos supplémentaires (séparées par ;)', 30, ['photos supplementaires separees par', 'photos supplementaires', 'galerie']],
+  ['art', 'Illustration (facultatif)', 18, ['illustration facultatif', 'illustration']],
   ['date', 'Date de création', 14, ['date de creation', 'date']],
 ];
 const ING_COLS = [['rid', 'ID recette (ou titre)', 14, ['id recette ou titre', 'id recette', 'recette']], ['order', 'Ordre', 8, ['ordre']], ['amount', 'Quantité', 10, ['quantite']], ['measurement', 'Unité', 12, ['unite']], ['ingredient', 'Ingrédient', 34, ['ingredient']], ['notes', 'Note', 28, ['note', 'notes']]];
@@ -49,7 +51,7 @@ export async function exportXlsx(db) {
       id: r.id, title: r.title, published: r.published === false ? 'non' : 'oui', course: r.course, skill: r.skill,
       prep_time: r.prep_time, cook_time: r.cook_time, other_time: r.other_time, servings: r.servings, yield: r.yield,
       tags: (r.tags || []).join(' ; '), intro: r.intro, validated_by: r.validated_by, note: r.note,
-      phe_mg: n.phe_mg, protein_g: n.protein_g, kcal: n.kcal, cover: label(r.cover), gallery: (r.gallery || []).map(label).join(' ; '),
+      phe_mg: n.phe_mg, protein_g: n.protein_g, kcal: n.kcal, cover: label(r.cover), gallery: (r.gallery || []).map(label).join(' ; '), art: r.art ? (ART_LABELS[r.art] || r.art) : '',
       date: r.date ? String(r.date).slice(0, 10) : '',
     };
     rows.push(RECIPE_COLS.map((c) => v[c[0]] ?? ''));
@@ -92,6 +94,7 @@ function mapRows(rows, cols) {
   }).filter((o) => Object.keys(o).some((k) => k !== '_row' && o[k] !== null && o[k] !== ''));
 }
 
+const artFrom = (v) => { const t = normalize(String(v ?? '')); if (!t) return ''; return Object.keys(ART).find((k) => k === t || normalize(ART_LABELS[k]) === t) || ''; };
 const str = (v) => (v == null ? '' : String(v).trim());
 const int = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n) : null; };
 const dec = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
@@ -161,7 +164,7 @@ export async function importXlsx(db, bytes, { mode = 'merge' } = {}) {
       servings: str(row.servings) || null, yield: str(row.yield) || null,
       tags: cleanTags(list(row.tags)), intro: str(row.intro), validated_by: str(row.validated_by), note: str(row.note),
       nutrition: { phe_mg: dec(row.phe_mg), protein_g: dec(row.protein_g), kcal: dec(row.kcal) },
-      cover: imageRef(row.cover), gallery: list(row.gallery).map(imageRef).filter(Boolean),
+      cover: imageRef(row.cover), gallery: list(row.gallery).map(imageRef).filter(Boolean), art: artFrom(row.art),
       ingredients: ings, steps: stps,
       date: prev?.date || (str(row.date) ? new Date(str(row.date)).toISOString() : now), updated: now,
     };

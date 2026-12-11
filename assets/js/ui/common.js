@@ -1,7 +1,7 @@
 // Éléments partagés par la lecture et l'administration : contexte, stockage local, images chiffrées, boîtes de dialogue.
 import * as C from '../lib/crypto.js';
 import { h, append } from '../lib/dom.js';
-import { icon, placeholderArt, logoMark } from '../lib/icons.js';
+import { icon, placeholderArt, logoLff } from '../lib/icons.js';
 import { paletteFor } from '../lib/color.js';
 
 export const ctx = {
@@ -97,8 +97,8 @@ const observer = 'IntersectionObserver' in window
   : null;
 
 // Boîte visuelle : illustration de remplacement, remplacée par la photo dès qu'elle est prête (jamais d'image cassée).
-export function media(id, { kind = 'thumb', alt = '', course = '', cls = '' } = {}) {
-  const box = h('div', { class: 'media ' + cls }, placeholderArt(course, ctx.db.lists));
+export function media(id, { kind = 'thumb', alt = '', art = 'plat', cls = '' } = {}) {
+  const box = h('div', { class: 'media ' + cls }, placeholderArt(art));
   const im = id && ctx.db.images[id];
   if (!im) return box;
   if (kind === 'full' && im.w && im.h) box.style.aspectRatio = `${im.w} / ${im.h}`;
@@ -147,7 +147,7 @@ export function toast(msg, { error = false, ms = 3500 } = {}) {
 // ---- brique d'en-tête commune ----
 export function brand(settings, { href = '#/' } = {}) {
   const logoId = settings.logo && ctx.db.images[settings.logo] ? settings.logo : null;
-  const mark = logoId ? h('img', { class: 'logo-img', alt: '', src: '' }) : logoMark(40);
+  const mark = logoId ? h('img', { class: 'logo-lff', alt: '', src: '' }) : logoLff();
   if (logoId) imageUrl(logoId, 'full').then((u) => { if (u) mark.src = u; });
   return h('a', { class: 'brand', href }, mark, h('div', {}, h('h1', {}, settings.title), settings.subtitle ? h('small', {}, settings.subtitle) : null));
 }

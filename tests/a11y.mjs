@@ -10,6 +10,7 @@ const READER = process.env.FF_CODE, ADMIN = process.env.FF_ADMIN;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const srv = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  if (p === '/parent.html') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><meta charset=utf-8><title>Yapla</title><iframe src="/#k=${process.env.FF_CODE}" title="Recettes" style="width:100%;height:900px;border:0"></iframe>`); return; }
   const f = path.join(APP, p);
   if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
@@ -99,12 +100,13 @@ async function focusRing(page, n = 12) {
 }
 
 const browser = await chromium.launch();
-async function check(label, ctxOpts, steps, { focus = true } = {}) {
+async function check(label, ctxOpts, steps, { focus = true, frame = false } = {}) {
   const context = await browser.newContext(ctxOpts);
   const page = await context.newPage();
   await steps(page);
-  const issues = await page.evaluate(audit);
-  const ring = focus ? await focusRing(page) : [];
+  const target = frame ? page.frames()[1] : page;
+  const issues = await target.evaluate(audit);
+  const ring = focus && !frame ? await focusRing(page) : [];
   const all = [...new Set([...issues, ...ring])];
   console.log((all.length ? 'ÉCHEC' : 'OK   ') + ' ' + label + (all.length ? ` — ${all.length} problème(s)` : ''));
   all.slice(0, 12).forEach((m) => console.log('       · ' + m));
@@ -117,6 +119,7 @@ for (const scheme of ['light', 'dark']) {
   await check(`déblocage (${scheme})`, opts(mob), async (p) => { await p.goto(U); await p.waitForSelector('#code'); });
   await check(`liste mobile (${scheme})`, opts(mob), async (p) => { await p.goto(U + '#k=' + READER); await p.waitForSelector('.grid .card'); });
   await check(`liste + filtres bureau (${scheme})`, opts({ viewport: { width: 1280, height: 900 } }), async (p) => { await p.goto(U + '#k=' + READER); await p.waitForSelector('.grid .card'); });
+  await check(`dans Yapla (iframe, sans en-tête) (${scheme})`, opts(mob), async (p) => { await p.goto(U + 'parent.html'); await p.frameLocator('iframe').locator('.grid .card').first().waitFor(); }, { frame: true });
   await check(`fiche Dahl (${scheme})`, opts(mob), async (p) => { await p.goto(U + '#k=' + READER); await p.waitForSelector('.grid .card'); await p.goto(U + '#/r/17597'); await p.waitForSelector('#recipe-title'); });
   await check(`mode cuisine (${scheme})`, opts(mob), async (p) => { await p.goto(U + '#k=' + READER); await p.waitForSelector('.grid .card'); await p.goto(U + '#/cuisine/17597'); await p.waitForSelector('.cook'); });
   const admin = async (p, hash) => { await p.goto(U + '#/admin'); await p.fill('#apw', ADMIN); await p.click('button[type=submit]'); await p.waitForSelector('.stats'); if (hash) { await p.goto(U + hash); await p.waitForTimeout(500); } };
