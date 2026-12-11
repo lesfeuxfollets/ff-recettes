@@ -1,23 +1,14 @@
 /* Les Feux Follets — recettes · thème « ambre chaleureux »
-   Couleur de marque #da8f24. Les variantes accessibles (texte sur fond clair/sombre) sont recalculées par l'application
+   Couleur de marque #da8f24. Les variantes accessibles (texte coloré sur fond clair) sont recalculées par l'application
    à partir de la couleur choisie dans l'espace admin (Réglages) : ne pas y mettre de couleur de texte en dur. */
 :root {
   --accent: #da8f24; --accent-ink: #2b1a00;
-  --accent-strong-l: #9d671a; --accent-strong-d: #da8f24; --accent-soft-l: #faefe0; --accent-soft-d: #453012;
+  --accent-strong: #9d671a; --accent-soft: #faefe0;
   --bg: #fffaf2; --surface: #ffffff; --ink: #2f2417; --muted: #6a5a44; --line: #e6d6bb;
-  --accent-strong: var(--accent-strong-l); --accent-soft: var(--accent-soft-l);
   --ok: #2f6f4e; --danger: #b3261e; --focus: #1a56db; --shadow: 0 2px 10px rgba(80, 50, 10, .10);
   --radius: 16px; --scale: 1;
   --font: ui-rounded, "Nunito", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1b150d; --surface: #271e12; --ink: #f6ebd9; --muted: #c9b799; --line: #43341f;
-    --accent-strong: var(--accent-strong-d); --accent-soft: var(--accent-soft-d);
-    --ok: #6fcf9c; --danger: #ff8a80; --focus: #8ab4ff; --shadow: 0 2px 10px rgba(0, 0, 0, .4);
-    color-scheme: dark;
-  }
+  color-scheme: only light;   /* thème clair uniquement, quel que soit le réglage de l'appareil */
 }
 * { box-sizing: border-box; }
 html { font-size: calc(100% * var(--scale)); -webkit-text-size-adjust: 100%; scroll-padding-top: 1rem; }

@@ -77,8 +77,8 @@ test('quantités : analyse, mise à l’échelle et formatage', () => {
 test('couleurs : palette accessible à partir de #da8f24', () => {
   const p = paletteFor('#da8f24');
   assert.ok(contrast(p.accent, p.accentInk) >= 4.5, 'texte sur bouton de marque');
-  assert.ok(contrast(p.accentStrongLight, '#ffffff') >= 4.5, 'accent en texte sur fond clair');
-  assert.ok(contrast(p.accentStrongDark, '#271e12') >= 4.5, 'accent en texte sur fond sombre');
+  assert.ok(contrast(p.accentStrong, '#ffffff') >= 4.5, 'accent en texte sur fond clair');
+  assert.equal(p.accentStrongDark, undefined, 'plus de palette sombre');
 });
 
 function sampleDb() {

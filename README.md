@@ -171,8 +171,8 @@ node tools/build.mjs --from sources/catalogue.json --xlsx sources/recettes.xlsx 
 ## 10. Compatibilité et accessibilité
 
 - Navigateurs : Chrome / Edge récents, Firefox 113+, Safari / iOS 16.4+. Les anciens navigateurs affichent un message explicite.
-- Conçu mobile d'abord (grille 2 colonnes, boutons de 44 px, texte ajustable A− / A+), thème clair et sombre automatiques.
-- Audit automatisé fourni (`tests/a11y.mjs`) : noms accessibles, hiérarchie de titres, contrastes WCAG AA (clair et sombre), anneau de focus, navigation clavier,
+- Conçu mobile d'abord (grille 2 colonnes, boutons de 44 px, texte ajustable A− / A+). Thème clair uniquement (pas de mode sombre, même si l'appareil est réglé en sombre).
+- Audit automatisé fourni (`tests/a11y.mjs`) : noms accessibles, hiérarchie de titres, contrastes WCAG AA, anneau de focus, navigation clavier,
   cibles tactiles. Ce n'est pas un audit RGAA officiel : pour une déclaration de conformité, faites-le valider par un auditeur.
 - La couleur de marque #da8f24 n'offre pas assez de contraste pour du texte blanc ou du texte sur fond blanc : l'outil l'utilise en fond (avec texte brun foncé) et calcule
   une nuance plus sombre pour les liens et textes colorés. Ces nuances suivent automatiquement la couleur choisie dans les Réglages.

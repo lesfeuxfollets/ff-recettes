@@ -109,12 +109,13 @@ await page.reload();
 await page.waitForSelector('.grid .card');
 ok(true, 'rechargement sans ressaisir le code (session)');
 
-// 7. bureau + sombre
+// 7. bureau ; pas de mode sombre : même avec un appareil réglé en sombre, l'outil reste clair
 const desk = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' });
 await desk.goto(URL0 + '#k=' + encodeURIComponent(CODE));
 await desk.waitForSelector('.grid .card');
 ok(!(await desk.evaluate(() => location.hash)).includes('k='), 'code retiré de l’adresse après lecture (#k=…)');
-await desk.screenshot({ path: '/home/claude/shot-d-dark.png' });
+ok(await desk.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(255, 250, 242)', 'pas de mode sombre : fond clair même si l’appareil est en mode sombre');
+ok(await desk.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches && getComputedStyle(document.documentElement).colorScheme.includes('light')), 'color-scheme verrouillé sur « light »');
 const light = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
 await light.goto(URL0 + '#k=' + encodeURIComponent(CODE));
 await light.waitForSelector('.grid .card');

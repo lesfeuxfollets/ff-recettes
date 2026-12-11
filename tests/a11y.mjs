@@ -114,7 +114,7 @@ async function check(label, ctxOpts, steps, { focus = true, frame = false } = {}
   await context.close();
 }
 const mob = { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true };
-for (const scheme of ['light', 'dark']) {
+for (const scheme of ['light']) {
   const opts = (o) => ({ ...o, colorScheme: scheme });
   await check(`déblocage (${scheme})`, opts(mob), async (p) => { await p.goto(U); await p.waitForSelector('#code'); });
   await check(`liste mobile (${scheme})`, opts(mob), async (p) => { await p.goto(U + '#k=' + READER); await p.waitForSelector('.grid .card'); });

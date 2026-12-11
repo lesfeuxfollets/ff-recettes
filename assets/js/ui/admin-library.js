@@ -278,7 +278,7 @@ export function settingsView() {
     if (!hexToRgb(v)) { info.textContent = 'Saisissez une couleur au format #rrggbb.'; return; }
     s.accent = v.toLowerCase(); hex.value = s.accent; color.value = s.accent; applyTheme(s); ch();
     const p = paletteFor(s.accent);
-    info.textContent = `Texte sur boutons : contraste ${contrast(p.accent, p.accentInk).toFixed(1)}:1 · Texte coloré : ${contrast(p.accentStrongLight, '#ffffff').toFixed(1)}:1 (minimum conseillé 4,5:1). Les nuances sont ajustées automatiquement pour rester lisibles.`;
+    info.textContent = `Texte sur boutons : contraste ${contrast(p.accent, p.accentInk).toFixed(1)}:1 · Texte coloré : ${contrast(p.accentStrong, '#ffffff').toFixed(1)}:1 (minimum conseillé 4,5:1). Les nuances sont ajustées automatiquement pour rester lisibles.`;
   };
   hex.addEventListener('change', () => sync(hex.value.startsWith('#') ? hex.value : '#' + hex.value));
   color.addEventListener('input', () => sync(color.value));

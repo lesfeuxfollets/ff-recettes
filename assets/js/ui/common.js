@@ -46,10 +46,8 @@ export function applyTheme(settings) {
   const s = document.documentElement.style;
   s.setProperty('--accent', p.accent);
   s.setProperty('--accent-ink', p.accentInk);
-  s.setProperty('--accent-strong-l', p.accentStrongLight);
-  s.setProperty('--accent-strong-d', p.accentStrongDark);
-  s.setProperty('--accent-soft-l', p.accentSoftLight);
-  s.setProperty('--accent-soft-d', p.accentSoftDark);
+  s.setProperty('--accent-strong', p.accentStrong);
+  s.setProperty('--accent-soft', p.accentSoft);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', p.accent);
 }
 export function applyScale() {

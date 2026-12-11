@@ -27,13 +27,10 @@ export function strongOn(brand, bg, target = 4.6) {
 
 export function paletteFor(brand) {
   const light = { bg: '#fffaf2', surface: '#ffffff' };
-  const dark = { bg: '#1b150d', surface: '#271e12' };
   return {
     accent: brand,
     accentInk: inkOn(brand),
-    accentStrongLight: strongOn(brand, light.surface),
-    accentStrongDark: strongOn(brand, dark.surface),
-    accentSoftLight: mix(brand, '#ffffff', 0.86),
-    accentSoftDark: mix(brand, '#1b150d', 0.78),
+    accentStrong: strongOn(brand, light.surface),
+    accentSoft: mix(brand, '#ffffff', 0.86),
   };
 }
