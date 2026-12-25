@@ -3,7 +3,7 @@ import { ctx, h, icon, media, toast, dialog, confirmBox } from './common.js';
 import { A, touch } from './admin-state.js';
 import { field, text, textarea, select, bindText, bindNum, bindCheck, checkField, iconBtn, uid, parseIngredientLine, parseSteps } from './admin-ui.js';
 import { pickImage } from './admin-library.js';
-import { blankRecipe, cleanTags, coverOf, nextRecipeId } from '../lib/db.js';
+import { blankRecipe, cleanTags, coverOf, nextRecipeId, AMINOS } from '../lib/db.js';
 import { artKey, ART_KEYS, ART_LABELS } from '../lib/art.js';
 import { placeholderArt } from '../lib/icons.js';
 import { renderDetail } from './detail.js';
@@ -65,7 +65,7 @@ export function recipesListView() {
       return h('tr', { class: r.published === false ? 'is-hidden' : '' },
         h('td', {}, cb),
         h('td', { class: 'thumb' }, media(coverOf(r, A.db.images), { kind: 'thumb', alt: '', art: artKey(r, A.db.lists) })),
-        h('td', {}, h('a', { href: '#/admin/recette/' + r.id }, r.title || '(sans titre)'), h('div', { class: 'hint' }, '#' + r.id)),
+        h('td', {}, h('a', { href: '#/admin/recette/' + r.id }, r.title || '(sans titre)'), h('div', { class: 'hint' }, '#' + r.id + (r.source ? ' · ' + r.source : ''))),
         h('td', {}, r.course || '—'), h('td', {}, r.skill || '—'),
         h('td', {}, r.published === false ? h('span', { class: 'chip' }, icon('eyeOff', { size: 14 }), 'Masquée') : h('span', { class: 'chip chip-ok' }, 'Publiée')),
         h('td', { class: 'row-actions' },
@@ -108,6 +108,7 @@ function cleanDraft(d) {
   c.steps = c.steps.map((s) => ({ description: s.description.trim(), image: s.image || null })).filter((s) => s.description || s.image);
   c.servings = c.servings && String(c.servings).trim() ? String(c.servings).trim() : null;
   c.yield = c.yield && String(c.yield).trim() ? String(c.yield).trim() : null;
+  c.source = String(c.source || '').trim(); c.source_ref = String(c.source_ref || '').trim();
   c.gallery = (c.gallery || []).filter((g) => A.db.images[g]);
   if (c.cover && !A.db.images[c.cover]) c.cover = null;
   return c;
@@ -142,6 +143,9 @@ export function recipeEditorView(idStr) {
   } }, icon('plus', { size: 16 }), 'Nouveau type');
   const skill = select([['', '(Non renseigné)'], ...A.db.lists.skills], d.skill, { id: uid() });
   skill.addEventListener('change', () => { d.skill = skill.value; dirty(); });
+  const sources = A.db.lists.sources || [];
+  const srcSel = select([['', '(Aucune : recette des Feux Follets)'], ...sources.map((s) => s.name), ...(d.source && !sources.some((s) => s.name === d.source) ? [d.source] : [])], d.source || '', { id: uid() });
+  srcSel.addEventListener('change', () => { d.source = srcSel.value; dirty(); });
   const validatedList = h('datalist', { id: 'validated-list' }, [...new Set(A.db.recipes.map((r) => r.validated_by).filter(Boolean))].map((v) => h('option', { value: v })));
 
   // étiquettes
@@ -171,17 +175,18 @@ export function recipeEditorView(idStr) {
   drawPhotos();
 
   // illustration affichée quand il n'y a pas de photo (automatique, d'après le titre et le type de plat)
-  const artSel = select([['', 'Automatique'], ...ART_KEYS.map((k) => [k, ART_LABELS[k]])], d.art || '', { id: uid() });
+  const artSel = select([['', 'Automatique (adaptée à la recette)'], ...ART_KEYS.map((k) => [k, ART_LABELS[k]])], d.art || '', { id: uid() });
   const artPrev = h('div', { class: 'art-prev-box', 'aria-hidden': 'true' });
   const drawArt = () => { artPrev.replaceChildren(placeholderArt(d.art || artKey(d, A.db.lists))); };
   artSel.addEventListener('change', () => { d.art = artSel.value; dirty(); drawArt(); });
   course.addEventListener('change', drawArt);
   const artField = h('div', { class: 'field art-field' }, h('label', { for: artSel.id }, 'Illustration de remplacement (affichée sans photo)'), h('div', { class: 'row-actions' }, artSel, artPrev),
-    h('p', { class: 'hint' }, '« Automatique » choisit une illustration d’après le titre et le type de plat (elle suit les modifications du titre à l’enregistrement).'));
+    h('p', { class: 'hint' }, '« Automatique » compose une illustration propre à la recette : le contenant (bol, assiette, verre, tarte, muffins…) est choisi d’après le titre et le type de plat, avec les ingrédients principaux. Elle se met à jour si vous modifiez le titre ou les ingrédients. Les autres choix sont des illustrations génériques.'));
   drawArt();
 
   // ingrédients
   const ingList = h('div', { class: 'rows' });
+  ingList.addEventListener('change', drawArt); // l'illustration automatique suit les ingrédients
   const swap = (arr, i, dlt) => { const j = i + dlt; if (j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; };
   const drawIng = (focus) => {
     ingList.replaceChildren(...d.ingredients.map((ing, i) => {
@@ -249,6 +254,8 @@ export function recipeEditorView(idStr) {
     section('Informations générales', field('Titre *', title), checkField('Publiée (visible des adhérents)', bindCheck(h('input', { type: 'checkbox', id: uid() }), d, 'published', dirty)),
       h('div', { class: 'cols2' }, h('div', {}, field('Type de plat', course), addCourse), field('Niveau', skill)),
       field('Introduction', bindText(textarea({ id: uid(), rows: 3 }), d, 'intro', dirty)),
+      h('div', { class: 'cols2' }, field('Provenance', srcSel, 'Affichée sous forme d’étiquette cliquable (lien vers la page de la source). Les provenances se gèrent dans Listes.'),
+        field('Référence dans la source', bindText(text({ id: uid(), placeholder: 'ex. p. 76' }), d, 'source_ref', dirty))),
       field('Validée par', bindText(text({ id: uid(), list: 'validated-list' }), d, 'validated_by', dirty), 'Ex. « Annick Perrier diététicienne conseil Feux Follets ». Laissez vide si la recette n’est pas validée.'), validatedList,
       field('Notes et remerciements', bindText(textarea({ id: uid(), rows: 3 }), d, 'note', dirty), 'Astuces, origine de la recette, remerciements… Attention : ce texte est visible des adhérents.')),
     section('Temps et portions', h('div', { class: 'cols4' },
@@ -261,7 +268,10 @@ export function recipeEditorView(idStr) {
     section('Valeurs nutritionnelles par portion (facultatif)', h('div', { class: 'cols4' },
       field('Phénylalanine (mg)', bindNum(text({ id: uid(), inputMode: 'decimal' }), d.nutrition, 'phe_mg', nutUpd)),
       field('Protéines (g)', bindNum(text({ id: uid(), inputMode: 'decimal' }), d.nutrition, 'protein_g', nutUpd)),
-      field('Énergie (kcal)', bindNum(text({ id: uid(), inputMode: 'decimal' }), d.nutrition, 'kcal', nutUpd))), nutInfo),
+      field('Énergie (kcal)', bindNum(text({ id: uid(), inputMode: 'decimal' }), d.nutrition, 'kcal', nutUpd))),
+      h('details', { class: 'aminos-edit', open: AMINOS.some(([k]) => d.nutrition[k] != null) }, h('summary', {}, 'Autres acides aminés (mg par portion)'),
+        h('div', { class: 'cols4' }, AMINOS.map(([k, l]) => field(l + ' (mg)', bindNum(text({ id: uid(), inputMode: 'decimal' }), d.nutrition, k, dirty))))),
+      d.nutrition.variants?.length ? h('p', { class: 'hint' }, `Cette recette comporte ${d.nutrition.variants.length} tableaux de valeurs (variantes issues du livre) : ils sont conservés tels quels ; les champs ci-dessus correspondent au premier.`) : null, nutInfo),
     section('Photos et illustration', h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Photo de couverture'), coverBox), h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Photos supplémentaires'), galBox), artField),
     section('Ingrédients', units, ingList, h('div', { class: 'row-actions' }, h('button', { type: 'button', class: 'btn btn-small', onClick: () => { d.ingredients.push({ amount: '', measurement: '', ingredient: '', notes: '' }); dirty(); drawIng(); ingList.lastChild.querySelector('input')?.focus(); } }, icon('plus', { size: 16 }), 'Ajouter un ingrédient'), pasteIng)),
     section('Préparation', stepList, h('div', { class: 'row-actions' }, h('button', { type: 'button', class: 'btn btn-small', onClick: () => { d.steps.push({ description: '', image: null }); dirty(); drawSteps(); stepList.lastChild.querySelector('textarea')?.focus(); } }, icon('plus', { size: 16 }), 'Ajouter une étape'), pasteSteps)),

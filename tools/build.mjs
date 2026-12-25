@@ -2,7 +2,7 @@
 // Génère le dossier content/ (paquet chiffré) à partir d'un catalogue JSON et/ou d'un fichier Excel.
 //
 //   node tools/build.mjs --from sources/catalogue.json [--xlsx sources/recettes.xlsx] [--images sources/images]
-//                        [--out content] [--code "CODE"] [--admin "MOT DE PASSE"]
+//                        [--out content] [--code "CODE"] [--admin "MOT DE PASSE"] [--revision N]
 //
 // Sans --code / --admin, des secrets aléatoires sont générés et affichés une seule fois.
 import fs from 'node:fs/promises';
@@ -55,7 +55,7 @@ const generated = !args.code || !args.admin;
 const readerCode = typeof args.code === 'string' ? args.code : randomCode(4, 5);
 const adminPassword = typeof args.admin === 'string' ? args.admin : randomCode(3, 5);
 const t0 = Date.now();
-const bundle = await initBundle({ db, readerCode, adminPassword, pending, iterations: args.iter ? Number(args.iter) : undefined });
+const bundle = await initBundle({ db, readerCode, adminPassword, pending, iterations: args.iter ? Number(args.iter) : undefined, revision: args.revision ? Number(args.revision) : 1 });
 
 await fs.rm(path.join(out, 'img'), { recursive: true, force: true });
 await fs.mkdir(path.join(out, 'img'), { recursive: true });

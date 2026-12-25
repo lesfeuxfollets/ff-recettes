@@ -1,9 +1,9 @@
 // Fiche recette et mode cuisine.
-import { ctx, h, icon, media, imageUrl, session, toast, dialog } from './common.js';
+import { ctx, h, icon, media, imageUrl, session, toast, dialog, sourceTag } from './common.js';
 import { favs } from './favs.js';
-import { coverOf } from '../lib/db.js';
+import { coverOf, sourceOf, AMINOS } from '../lib/db.js';
 import { artKey } from '../lib/art.js';
-import { totalTime, fmtMin, parseServings, scaleIngredient, pheParts, plural, formatQty } from '../lib/text.js';
+import { totalTime, fmtMin, parseServings, scaleIngredient, pheParts, plural, formatQty, isIngredientHeading } from '../lib/text.js';
 
 const servingsKey = (r) => 'serv.' + r.id;
 const getServings = (r) => session.get(servingsKey(r), parseServings(r.servings));
@@ -14,6 +14,7 @@ function ingredientList(r, servings, checkedKey) {
   const checked = new Set(session.get(checkedKey, []));
   const ul = h('ul', { class: 'ingredients' });
   r.ingredients.forEach((ing, i) => {
+    if (isIngredientHeading(ing)) { ul.append(h('li', { class: 'ing-head' }, h('h4', {}, ing.ingredient.replace(/\s*:\s*$/, '')))); return; }
     const sc = scaleIngredient(ing, factor);
     const qty = [sc.amount, sc.measurement].filter(Boolean).join(' ');
     const id = `ing-${r.id}-${i}-${checkedKey.length}`;
@@ -42,6 +43,35 @@ function imageButton(id, caption) {
     media(id, { kind: 'full', alt: im?.alt || caption }));
 }
 
+const nutHeading = (n) => (n.per && !/portion/i.test(n.per) ? 'Valeurs ' + (/^(pour|par)\b/i.test(n.per) ? n.per : 'pour ' + n.per) : 'Valeurs par portion');
+const val = (v, unit) => (v == null ? '—' : `${formatQty(v)} ${unit}`);
+
+function nutritionPanel(n) {
+  const sec = h('section', { class: 'panel nutrition', 'aria-labelledby': 'h-nut' }, h('h3', { id: 'h-nut' }, nutHeading(n)));
+  const aminosOf = (o) => AMINOS.filter(([k]) => o[k] != null);
+  const variants = (n.variants || []).filter((v) => v && (v.phe_mg != null || v.protein_g != null || v.kcal != null));
+  if (variants.length > 1) {
+    // plusieurs tableaux dans le livre (avec / sans crème fraîche, parfums…) : un tableau comparatif
+    const cols = [['phe_mg', 'Phé (mg)'], ['protein_g', 'Protéines (g)'], ['kcal', 'Énergie (kcal)'], ...AMINOS.filter(([k]) => variants.some((v) => v[k] != null)).map(([k, l]) => [k, l + ' (mg)'])];
+    sec.append(h('div', { class: 'tbl-scroll', tabindex: '0', role: 'region', 'aria-label': 'Valeurs nutritionnelles selon la variante (défilement horizontal)' },
+      h('table', { class: 'nut-table' }, h('caption', { class: 'visually-hidden' }, 'Valeurs nutritionnelles selon la variante'),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Variante'), cols.map(([, l]) => h('th', { scope: 'col' }, l)))),
+        h('tbody', {}, variants.map((v) => h('tr', {}, h('th', { scope: 'row' }, String(v.label || '').replace(/^pour\s+(1\s+)?/i, '') || '—'),
+          cols.map(([k]) => h('td', {}, v[k] == null ? '—' : formatQty(v[k])))))))));
+  } else {
+    const parts = pheParts(n.phe_mg);
+    sec.append(h('dl', {},
+      n.phe_mg != null ? [h('dt', {}, 'Phénylalanine'), h('dd', {}, `${formatQty(n.phe_mg)} mg`, parts != null ? h('span', { class: 'hint' }, ` (≈ ${formatQty(Math.round(parts * 10) / 10)} ${plural(parts, 'part', 'parts')})`) : null)] : null,
+      n.protein_g != null ? [h('dt', {}, 'Protéines'), h('dd', {}, `${formatQty(n.protein_g)} g`)] : null,
+      n.kcal != null ? [h('dt', {}, 'Énergie'), h('dd', {}, `${formatQty(n.kcal)} kcal`)] : null));
+    const am = aminosOf(n);
+    if (am.length) sec.append(h('details', { class: 'aminos' }, h('summary', {}, 'Autres acides aminés'),
+      h('dl', {}, am.map(([k, l]) => [h('dt', {}, l), h('dd', {}, val(n[k], 'mg'))]))));
+  }
+  sec.append(h('p', { class: 'hint' }, 'Valeurs indicatives. 1 part de phénylalanine = 20 mg. À valider avec votre diététicien(ne).'));
+  return sec;
+}
+
 export function renderDetail(r) {
   const s = ctx.db.settings;
   const F = s.features;
@@ -54,7 +84,8 @@ export function renderDetail(r) {
   const badges = h('div', { class: 'badges' },
     r.course ? h('span', { class: 'chip chip-accent' }, r.course) : null,
     r.skill ? h('span', { class: 'chip' }, r.skill) : null,
-    F.validated && r.validated_by ? h('span', { class: 'chip chip-ok' }, icon('badge', { size: 16 }), 'Validée par ' + r.validated_by) : null);
+    F.validated && r.validated_by ? h('span', { class: 'chip chip-ok' }, icon('badge', { size: 16 }), 'Validée par ' + r.validated_by) : null,
+    sourceTag(r));
   root.append(h('header', { class: 'recipe-head' }, title, badges));
   root.append(h('p', { class: 'print-only' }, s.title + ' — ' + s.footer));
 
@@ -126,17 +157,10 @@ export function renderDetail(r) {
   else draw();
   side.append(ingPanel);
 
-  // valeurs nutritionnelles (facultatives)
+  // valeurs nutritionnelles (facultatives) : Phé, protéines, énergie, + autres acides aminés et variantes quand le livre les donne
   const n = r.nutrition || {};
-  if (F.nutrition && (n.phe_mg != null || n.protein_g != null || n.kcal != null)) {
-    const parts = pheParts(n.phe_mg);
-    side.append(h('section', { class: 'panel nutrition', 'aria-labelledby': 'h-nut' }, h('h3', { id: 'h-nut' }, 'Valeurs par portion'),
-      h('dl', {},
-        n.phe_mg != null ? [h('dt', {}, 'Phénylalanine'), h('dd', {}, `${formatQty(n.phe_mg)} mg`, parts != null ? h('span', { class: 'hint' }, ` (≈ ${formatQty(Math.round(parts * 10) / 10)} ${plural(parts, 'part', 'parts')})`) : null)] : null,
-        n.protein_g != null ? [h('dt', {}, 'Protéines'), h('dd', {}, `${formatQty(n.protein_g)} g`)] : null,
-        n.kcal != null ? [h('dt', {}, 'Énergie'), h('dd', {}, `${formatQty(n.kcal)} kcal`)] : null),
-      h('p', { class: 'hint' }, 'Valeurs indicatives. 1 part de phénylalanine = 20 mg. À valider avec votre diététicien(ne).')));
-  }
+  const hasNut = (o) => o && (o.phe_mg != null || o.protein_g != null || o.kcal != null || AMINOS.some(([k]) => o[k] != null));
+  if (F.nutrition && hasNut(n)) side.append(nutritionPanel(n));
   if (s.phecileUrl) side.append(h('p', { class: 'phecile no-print' }, h('a', { class: 'btn', href: s.phecileUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('external', { size: 18 }), s.phecileLabel || 'Phécile')));
 
   // étapes
@@ -150,6 +174,8 @@ export function renderDetail(r) {
   main.append(stepsPanel);
 
   if (F.notes && r.note) main.append(h('section', { class: 'panel note', 'aria-labelledby': 'h-note' }, h('h3', { id: 'h-note' }, 'Notes et remerciements'), h('div', { class: 'pre' }, r.note)));
+  const src = sourceOf(r, ctx.db.lists);
+  if (src?.credit) main.append(h('p', { class: 'hint credit' }, icon('book', { size: 14 }), ' ', src.credit));
   if (F.gallery && r.gallery?.length) {
     main.append(h('section', { class: 'panel no-print', 'aria-labelledby': 'h-gal' }, h('h3', { id: 'h-gal' }, 'Photos'),
       h('div', { class: 'gallery' }, r.gallery.filter((g) => ctx.db.images[g]).map((g, i) => imageButton(g, `${r.title}, photo ${i + 1}`)))));

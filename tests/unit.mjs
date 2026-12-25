@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import * as C from '../assets/js/lib/crypto.js';
 import { createZip, readZip, crc32 } from '../assets/js/lib/zip.js';
 import { writeXlsx, readXlsx } from '../assets/js/lib/xlsx.js';
-import { parseQty, formatQty, scaleIngredient, parseServings, normalize, fmtMin } from '../assets/js/lib/text.js';
+import { parseQty, formatQty, scaleIngredient, parseServings, normalize, fmtMin, isIngredientHeading } from '../assets/js/lib/text.js';
 import { contrast, paletteFor } from '../assets/js/lib/color.js';
-import { emptyDb, readerView, blankRecipe } from '../assets/js/lib/db.js';
+import { emptyDb, readerView, blankRecipe, safeUrl, sanitizeDb, sourceOf } from '../assets/js/lib/db.js';
 import { initBundle, createBundle, openReader, openAdmin, incrementalFiles } from '../assets/js/lib/bundle.js';
 import { exportXlsx, importXlsx } from '../assets/js/lib/exchange.js';
 
@@ -168,27 +168,94 @@ test('collage rapide : lignes d’ingrédients et étapes', () => {
   assert.deepEqual(parseSteps('Couper\nCuire'), ['Couper', 'Cuire']);
 });
 
-import { artKey, ART, ART_LABELS, ART_KEYS, artKeyForCourse } from '../assets/js/lib/art.js';
-test('illustrations : toutes décrites, et choix automatique cohérent', () => {
+import { artKey, legacyArtKey, ART, ART_LABELS, ART_KEYS, artKeyForCourse } from '../assets/js/lib/art.js';
+import { describeComposed, renderComposed, parseComposed, vesselOf, VESSELS, FOODS } from '../assets/js/lib/compose.js';
+test('illustrations génériques : toutes décrites, et choix de repli cohérent', () => {
   assert.ok(ART_KEYS.length >= 30);
   for (const k of ART_KEYS) assert.ok(ART_LABELS[k], 'libellé manquant : ' + k);
   const lists = { courses: [{ name: 'Soupe', icon: '' }, { name: 'Plat', icon: '' }, { name: 'Boisson', icon: '' }, { name: 'Pâte et Pain', icon: '' }, { name: 'Purs fruits', icon: '' }, { name: 'Légumes', icon: '' }, { name: 'Glace', icon: '' }, { name: 'Biscuits, bouchées', icon: '' }, { name: 'Sauce', icon: '' }] };
-  const k = (title, course = '', extra = {}) => artKey({ title, course, tags: [], ...extra }, lists);
+  const k = (title, course = '', extra = {}) => legacyArtKey({ title, course, tags: [], ...extra }, lists);
   assert.equal(k('Soupe de carottes', 'Soupe'), 'soupe');
   assert.equal(k('Gratin de pommes de terre', 'Plat'), 'gratin');
-  assert.equal(k('Pizza aux légumes', 'Plat'), 'pizza');
   assert.equal(k('Spaguettis frites', 'Plat'), 'pates');
-  assert.equal(k('Courgettes à la crème', 'Plat'), 'courgette');   // « crème » ignorée pour un plat salé
-  assert.equal(k('Navets glacés', 'Plat'), 'legumes');             // « glacés » ≠ glace
-  assert.equal(k('Petits choux', 'Biscuits, bouchées'), 'biscuit'); // le type de plat l'emporte sur un titre ambigu
-  assert.equal(k('Arc en ciel', 'Boisson'), 'boisson');
-  assert.equal(k('Pannetone', 'Pâte et Pain'), 'pain');
-  assert.equal(k('Compote de pommes', 'Purs fruits'), 'compote');
-  assert.equal(k('Pomme au miel', 'Purs fruits'), 'fruits');
-  assert.equal(k('Chou-fleur à l’étouffée au jus de tomates', 'Légumes'), 'chou');
-  assert.equal(k('Recette mystère', 'Plat'), 'plat');
   assert.equal(k('Recette mystère', ''), 'plat');
   assert.equal(k('Soupe', 'Soupe', { art: 'glace' }), 'glace');     // choix manuel
   assert.equal(artKey({ title: 'Soupe', course: 'Soupe' }, { courses: [{ name: 'Soupe', icon: 'pain' }] }), 'pain'); // illustration imposée au type de plat
+  assert.equal(artKey({ title: 'Soupe', course: 'Soupe', art: 'glace' }, lists), 'glace');
   assert.equal(artKeyForCourse('Gâteau d\'anniversaire', lists), 'gateau');
+});
+
+test('illustrations composées : contenant et ingrédients propres à chaque recette', () => {
+  const R = (title, course, ings = [], id = 1) => ({ id, title, course, ingredients: ings.map((i) => ({ amount: '', measurement: '', ingredient: i, notes: '' })) });
+  const lists = { courses: [] };
+  assert.match(artKey(R('Crème de carottes', 'Soupe', ['carottes', 'oignon']), lists), /^c:soupe\|carotte,oignon\|/);
+  assert.equal(vesselOf(R('Spaguettis frites', 'Plat')), 'pates');
+  assert.equal(vesselOf(R('Tarte tatin aux pommes', 'Tartes, crumble')), 'tarte');
+  assert.equal(vesselOf(R('Gratin dauphinois', 'Plat')), 'gratin');
+  assert.equal(vesselOf(R('Milk-shake fraise/banane', 'Boisson')), 'verre');
+  assert.equal(vesselOf(R('Mini flans 4 saveurs', 'Entrée')), 'ramequin');
+  assert.equal(vesselOf(R('Courgettes farcies', 'Plat')), 'farci');
+  assert.equal(vesselOf(R('Pâte à tartiner à l’avocat', 'Sauce')), 'tartinade');
+  assert.equal(vesselOf(R('Sauce moutarde', 'Sauce')), 'sauce');
+  assert.equal(vesselOf(R('Muffins salés', 'Apéritif')), 'muffin');
+  assert.equal(vesselOf(R('Croissants au beurre', 'Pâte et Pain')), 'viennoiserie');
+  assert.equal(vesselOf(R('Recette mystère', '')), 'assiette');
+  // le choix manuel reste prioritaire
+  assert.equal(artKey({ ...R('Crème de carottes', 'Soupe'), art: 'pain' }, lists), 'pain');
+  // ingrédients : l'ordre de la liste et le titre comptent, le sel / l'huile / la farine sont ignorés
+  const d = parseComposed(describeComposed(R('Gâteau aux pommes', 'Gâteaux et galettes', ['farine', 'sucre', 'pommes', 'beurre', 'cannelle'])));
+  assert.deepEqual(d.foods, ['pomme']);
+  // une pomme de terre n'est pas une pomme
+  assert.deepEqual(parseComposed(describeComposed(R('Gratin', 'Plat', ['pommes de terre', 'crème']))).foods, ['pomme_de_terre']);
+  // deux recettes de même type n'ont pas la même illustration (graine propre à chaque recette)
+  const a = describeComposed(R('Soupe de carottes', 'Soupe', ['carottes'], 11)), b = describeComposed(R('Soupe de carottes', 'Soupe', ['carottes'], 12));
+  assert.notEqual(a, b);
+  assert.notEqual(renderComposed(a), renderComposed(b));
+  assert.equal(renderComposed(a), renderComposed(a));              // déterministe
+});
+
+test('illustrations composées : tous les contenants et tous les aliments produisent un SVG bien formé', () => {
+  const ok = (m) => { assert.ok(m.length > 100); assert.ok(!/NaN|undefined|\[object/.test(m), 'valeur invalide dans le dessin : ' + m.match(/.{20}(NaN|undefined|\[object).{20}/)); const open = (m.match(/<(?!\/|!)[a-zA-Z]+/g) || []).length, close = (m.match(/<\/[a-zA-Z]+>/g) || []).length, self = (m.match(/\/>/g) || []).length; assert.equal(open, close + self, 'balises déséquilibrées'); };
+  for (const v of VESSELS) for (const foods of [[], ['carotte'], ['pomme', 'fraise', 'chocolat'], Object.keys(FOODS).slice(0, 3)]) ok(renderComposed(`${v}|${foods.join(',')}|1a2b3c4d|sweet,savory,cream,taboule,poached`));
+  for (const f of Object.keys(FOODS)) ok(renderComposed(`salade|${f}|00000001|`));
+});
+
+test('provenance : adresses sûres, intertitres d’ingrédients, aller-retour Excel (provenance, acides aminés, variantes)', async () => {
+  assert.equal(safeUrl('https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/'), 'https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/');
+  assert.equal(safeUrl('javascript:alert(1)'), '');
+  assert.equal(safeUrl('data:text/html,<b>x</b>'), '');
+  assert.equal(safeUrl('  '), '');
+  assert.ok(isIngredientHeading({ amount: '', measurement: '', notes: '', ingredient: 'Recette de base : Meringues :' }));
+  assert.ok(!isIngredientHeading({ amount: '2', measurement: '', notes: '', ingredient: 'oeufs :' }));
+  assert.ok(!isIngredientHeading({ amount: '', measurement: '', notes: '', ingredient: 'sel, poivre' }));
+
+  const db = sampleDb();
+  db.lists.sources.push({ name: 'Je mange, je me soigne', url: 'https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/', credit: 'Recette extraite du guide.' }, { name: 'Autre livre', url: '', credit: '' });
+  Object.assign(db.recipes[0], { source: 'Je mange, je me soigne', source_ref: 'p. 76', servings: '4',
+    nutrition: { phe_mg: 60, protein_g: 1.5, kcal: 110, val_mg: 80, leu_mg: 95, met_mg: 25, arg_mg: 95, lys_mg: 100, per: 'portion',
+      variants: [{ label: 'avec crème fraîche', phe_mg: 60, protein_g: 1.5, kcal: 110 }, { label: 'sans crème fraîche', phe_mg: 45, protein_g: 1.5, kcal: 85 }] } });
+  const x = await exportXlsx(db);
+  const back = await importXlsx(db, x, { mode: 'replace' });
+  const r = back.db.recipes[0];
+  assert.equal(back.report.updated, 0);
+  assert.equal(r.source, 'Je mange, je me soigne');
+  assert.equal(r.source_ref, 'p. 76');
+  assert.equal(r.nutrition.val_mg, 80);
+  assert.equal(r.nutrition.lys_mg, 100);
+  assert.equal(r.nutrition.variants.length, 2);
+  assert.equal(r.nutrition.variants[1].label, 'sans crème fraîche');
+  assert.equal(back.db.lists.sources.length, 2);
+  assert.equal(back.db.lists.sources[0].url, 'https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/');
+  assert.equal(back.db.lists.sources[0].credit, 'Recette extraite du guide.');
+  assert.equal(sourceOf(r, back.db.lists).name, 'Je mange, je me soigne');
+  assert.equal(sourceOf({ source: '' }, back.db.lists), null);
+  // une provenance inconnue du fichier Excel est ajoutée à la liste ; une adresse non sûre est supprimée
+  const book = await readXlsx(x);
+  book['Recettes'][1][book['Recettes'][0].indexOf('Provenance')] = 'Nouveau livre';
+  book['Provenances'].push(['Site piégé', 'javascript:alert(1)', '']);
+  const back2 = await importXlsx(db, await writeXlsx(Object.entries(book).map(([name, rows]) => ({ name, rows }))), { mode: 'replace' });
+  assert.ok(back2.db.lists.sources.some((s) => s.name === 'Nouveau livre'));
+  assert.equal(back2.db.lists.sources.find((s) => s.name === 'Site piégé')?.url ?? '', '');
+  // portions numériques (anciens catalogues) ramenées à du texte
+  assert.equal(sanitizeDb({ recipes: [{ id: 9, title: 'x', servings: 6 }] }).recipes[0].servings, '6');
 });

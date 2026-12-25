@@ -84,11 +84,11 @@ export async function createBundle({ db, readerCode, rawDekR, rawDekA, wraps, pe
 }
 
 // Création d'un paquet neuf (nouvelles clés) : utilisé par l'outil en ligne de commande.
-export async function initBundle({ db, readerCode, adminPassword, pending, iterations }) {
+export async function initBundle({ db, readerCode, adminPassword, pending, iterations, revision = 1 }) {
   const rawDekR = C.randomBytes(32);
   const rawDekA = C.randomBytes(32);
   const wraps = await makeWraps({ readerCode, adminPassword, rawDekR, rawDekA, iterations });
-  return { ...(await createBundle({ db, readerCode, rawDekR, rawDekA, wraps, pending })), rawDekR, rawDekA };
+  return { ...(await createBundle({ db, readerCode, rawDekR, rawDekA, wraps, pending, previousRevision: Math.max(0, revision - 1) })), rawDekR, rawDekA };
 }
 
 // Fichiers à (re)téléverser quand seules des modifications ont eu lieu depuis la version déjà publiée.

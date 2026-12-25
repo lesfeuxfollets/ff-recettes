@@ -24,11 +24,31 @@ export function emptyDb() {
   return {
     schema: SCHEMA,
     settings: structuredClone(DEFAULT_SETTINGS),
-    lists: { courses: [], skills: [...DEFAULT_SKILLS] },
+    lists: { courses: [], skills: [...DEFAULT_SKILLS], sources: [] },
     images: {},
     recipes: [],
   };
 }
+
+// Adresse web sûre : seules les adresses http(s) sont acceptées (jamais « javascript: » ni « data: »).
+export function safeUrl(u) {
+  try {
+    const x = new URL(String(u || '').trim());
+    return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : '';
+  } catch { return ''; }
+}
+
+// Provenance d'une recette : { name, url, credit } d'après la liste db.lists.sources (une provenance inconnue de la liste reste affichée, sans lien).
+export function sourceOf(r, lists) {
+  const name = String(r?.source || '').trim();
+  if (!name) return null;
+  const s = (lists?.sources || []).find((x) => x.name === name);
+  return { name, url: s ? safeUrl(s.url) : '', credit: s?.credit || '' };
+}
+
+// Acides aminés (mg par portion) en plus de la phénylalanine, pour les valeurs nutritionnelles détaillées.
+export const AMINOS = [['val_mg', 'Valine'], ['leu_mg', 'Leucine'], ['met_mg', 'Méthionine'], ['arg_mg', 'Arginine'], ['lys_mg', 'Lysine']];
+export const NUTRIENT_KEYS = ['phe_mg', 'protein_g', 'kcal', ...AMINOS.map((a) => a[0])];
 
 export const newImageId = () => 'i' + toHex(randomBytes(5));
 
@@ -36,7 +56,7 @@ export function blankRecipe(db) {
   const now = new Date().toISOString();
   return {
     id: nextRecipeId(db), title: '', intro: '', course: '', skill: '', prep_time: null, cook_time: null, other_time: null,
-    servings: null, yield: null, tags: [], validated_by: '', note: '', art: '',
+    servings: null, yield: null, tags: [], validated_by: '', note: '', art: '', source: '', source_ref: '',
     nutrition: { phe_mg: null, protein_g: null, kcal: null },
     cover: null, gallery: [], ingredients: [{ amount: '', measurement: '', ingredient: '', notes: '' }],
     steps: [{ description: '', image: null }], published: true, date: now, updated: now,
@@ -77,9 +97,15 @@ export function sanitizeDb(db) {
   // ancienne adresse de Phécile enregistrée dans d'anciens paquets (avec accent) : remplacée par la bonne
   if (/ph(é|e\u0301|%C3%A9)cile/i.test(db.settings.phecileUrl || '') || /xn--phcile/i.test(db.settings.phecileUrl || '')) db.settings.phecileUrl = DEFAULT_SETTINGS.phecileUrl;
   if (/^Calculer mes parts de Phé avec Phécile$/.test(db.settings.phecileLabel || '')) db.settings.phecileLabel = DEFAULT_SETTINGS.phecileLabel;
-  db.lists = { courses: [], skills: [...DEFAULT_SKILLS], ...(db.lists || {}) };
+  db.lists = { courses: [], skills: [...DEFAULT_SKILLS], sources: [], ...(db.lists || {}) };
+  db.lists.sources = (db.lists.sources || []).filter((s) => s && String(s.name || '').trim())
+    .map((s) => ({ name: String(s.name).trim(), url: safeUrl(s.url), credit: String(s.credit || '').trim() }));
   db.images = db.images || {};
-  db.recipes = (db.recipes || []).map((r) => ({ ...blankRecipe({ recipes: [] }), ...r, nutrition: { phe_mg: null, protein_g: null, kcal: null, ...(r.nutrition || {}) } }));
+  db.recipes = (db.recipes || []).map((r) => {
+    const o = { ...blankRecipe({ recipes: [] }), ...r, nutrition: { phe_mg: null, protein_g: null, kcal: null, ...(r.nutrition || {}) } };
+    if (typeof o.servings === 'number') o.servings = String(o.servings);     // les portions sont du texte (« 4 », « 6 à 8 »)
+    return o;
+  });
   return db;
 }
 
@@ -109,6 +135,7 @@ export function recipeSignature(r) {
   const c = { ...r, updated: 0 };
   c.ingredients = (r.ingredients || []).filter((i) => i.ingredient || i.amount || i.notes);
   c.steps = (r.steps || []).filter((s) => s.description || s.image);
+  // champs vides (null, '') ignorés : un champ absent et un champ vide sont équivalents (anciens catalogues, colonnes Excel absentes)
   return JSON.stringify(c, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)
-    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+    ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null && x !== '' && x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 }

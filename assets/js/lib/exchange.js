@@ -1,7 +1,7 @@
-// Échange avec Excel : export / import du catalogue (3 feuilles : Recettes, Ingrédients, Étapes).
+// Échange avec Excel : export / import du catalogue (feuilles : Recettes, Ingrédients, Étapes, Provenances, Aide).
 import { writeXlsx, readXlsx } from './xlsx.js';
 import { normalize } from './text.js';
-import { cleanTags, nextRecipeId, newImageId, recipeSignature } from './db.js';
+import { cleanTags, nextRecipeId, newImageId, recipeSignature, safeUrl, AMINOS } from './db.js';
 import { ART, ART_LABELS } from './art.js';
 
 const RECIPE_COLS = [
@@ -18,10 +18,17 @@ const RECIPE_COLS = [
   ['tags', 'Étiquettes (séparées par ;)', 36, ['etiquettes separees par', 'etiquettes', 'ingredients cles', 'tags']],
   ['intro', 'Introduction', 50, ['introduction', 'intro', 'description']],
   ['validated_by', 'Validée par', 28, ['validee par', 'valide par']],
-  ['note', 'Notes et remerciements', 50, ['notes et remerciements', 'notes', 'source']],
+  ['note', 'Notes et remerciements', 50, ['notes et remerciements', 'notes']],
+  ['source', 'Provenance', 24, ['provenance', 'source']],
+  ['source_ref', 'Référence dans la provenance', 16, ['reference dans la provenance', 'reference provenance', 'ref provenance']],
   ['phe_mg', 'Phé (mg/portion)', 12, ['phe mg portion', 'phe']],
   ['protein_g', 'Protéines (g/portion)', 12, ['proteines g portion', 'proteines']],
   ['kcal', 'Énergie (kcal/portion)', 12, ['energie kcal portion', 'energie', 'kcal']],
+  ['val_mg', 'Valine (mg/portion)', 12, ['valine mg portion', 'valine']],
+  ['leu_mg', 'Leucine (mg/portion)', 12, ['leucine mg portion', 'leucine']],
+  ['met_mg', 'Méthionine (mg/portion)', 12, ['methionine mg portion', 'methionine']],
+  ['arg_mg', 'Arginine (mg/portion)', 12, ['arginine mg portion', 'arginine']],
+  ['lys_mg', 'Lysine (mg/portion)', 12, ['lysine mg portion', 'lysine']],
   ['cover', 'Image de couverture', 30, ['image de couverture', 'couverture']],
   ['gallery', 'Photos supplémentaires (séparées par ;)', 30, ['photos supplementaires separees par', 'photos supplementaires', 'galerie']],
   ['art', 'Illustration (facultatif)', 18, ['illustration facultatif', 'illustration']],
@@ -50,8 +57,8 @@ export async function exportXlsx(db) {
     const v = {
       id: r.id, title: r.title, published: r.published === false ? 'non' : 'oui', course: r.course, skill: r.skill,
       prep_time: r.prep_time, cook_time: r.cook_time, other_time: r.other_time, servings: r.servings, yield: r.yield,
-      tags: (r.tags || []).join(' ; '), intro: r.intro, validated_by: r.validated_by, note: r.note,
-      phe_mg: n.phe_mg, protein_g: n.protein_g, kcal: n.kcal, cover: label(r.cover), gallery: (r.gallery || []).map(label).join(' ; '), art: r.art ? (ART_LABELS[r.art] || r.art) : '',
+      tags: (r.tags || []).join(' ; '), intro: r.intro, validated_by: r.validated_by, note: r.note, source: r.source, source_ref: r.source_ref,
+      phe_mg: n.phe_mg, protein_g: n.protein_g, kcal: n.kcal, val_mg: n.val_mg, leu_mg: n.leu_mg, met_mg: n.met_mg, arg_mg: n.arg_mg, lys_mg: n.lys_mg, cover: label(r.cover), gallery: (r.gallery || []).map(label).join(' ; '), art: r.art ? (ART_LABELS[r.art] || r.art) : '',
       date: r.date ? String(r.date).slice(0, 10) : '',
     };
     rows.push(RECIPE_COLS.map((c) => v[c[0]] ?? ''));
@@ -61,6 +68,9 @@ export async function exportXlsx(db) {
   const help = [['Mode d’emploi'],
     ['Feuille « Recettes » : une ligne par recette. Laissez l’ID vide pour ajouter une nouvelle recette.'],
     ['Feuilles « Ingrédients » et « Étapes » : une ligne par ingrédient / étape, rattachée à la recette par son ID (ou par son titre exact pour une nouvelle recette).'],
+    ['Provenance : nom d’une provenance de la feuille « Provenances » (ex. un livre) ; l’étiquette de la recette renvoie vers l’adresse indiquée dans cette feuille. Une provenance inconnue est ajoutée à la liste.'],
+    ['Valeurs nutritionnelles : Phé, protéines, énergie et autres acides aminés, par portion. Les variantes détaillées issues d’un livre ne figurent pas dans Excel mais sont conservées.'],
+    ['Intertitre dans les ingrédients : une ligne dont seul « Ingrédient » est rempli et se termine par deux-points (ex. « Pour la pâte : »).'],
     ['Étiquettes : séparez-les par un point-virgule ( ; ). Publiée : oui ou non (une recette « non » n’est pas visible des adhérents).'],
     ['Images : indiquez le nom de fichier (ou l’identifiant) d’une image de la bibliothèque. Ajoutez ensuite les nouvelles images dans l’espace admin > Images.'],
     ['À l’import, choisissez « Remplacer tout le catalogue » (les recettes absentes du fichier sont retirées) ou « Fusionner » (ajout et mise à jour par ID).']];
@@ -68,6 +78,7 @@ export async function exportXlsx(db) {
     { name: 'Recettes', rows, widths: RECIPE_COLS.map((c) => c[2]) },
     { name: 'Ingrédients', rows: ing, widths: ING_COLS.map((c) => c[2]) },
     { name: 'Étapes', rows: steps, widths: STEP_COLS.map((c) => c[2]) },
+    { name: 'Provenances', rows: [['Nom', 'Adresse de la page', 'Mention affichée sous la recette'], ...(db.lists.sources || []).map((s) => [s.name, s.url, s.credit])], widths: [30, 50, 80] },
     { name: 'Aide', rows: help, widths: [120] },
   ]);
 }
@@ -87,11 +98,13 @@ function mapRows(rows, cols) {
     if (at < 0) at = header.findIndex((h) => names.some((a) => h && (h.startsWith(a) || a.startsWith(h))));
     idx[key] = at;
   }
-  return rows.slice(1).map((r, i) => {
+  const out = rows.slice(1).map((r, i) => {
     const o = { _row: i + 2 };
     for (const key of Object.keys(idx)) o[key] = idx[key] >= 0 ? r[idx[key]] ?? null : null;
     return o;
   }).filter((o) => Object.keys(o).some((k) => k !== '_row' && o[k] !== null && o[k] !== ''));
+  out.has = new Set(Object.keys(idx).filter((k) => idx[k] >= 0));   // colonnes réellement présentes dans le fichier
+  return out;
 }
 
 const artFrom = (v) => { const t = normalize(String(v ?? '')); if (!t) return ''; return Object.keys(ART).find((k) => k === t || normalize(ART_LABELS[k]) === t) || ''; };
@@ -106,6 +119,8 @@ export async function importXlsx(db, bytes, { mode = 'merge' } = {}) {
   const book = await readXlsx(bytes);
   const recRows = mapRows(sheetByName(book, 'Recettes'), RECIPE_COLS);
   if (!recRows.length) throw new Error('Aucune recette trouvée : la feuille « Recettes » est vide ou absente.');
+  const SRC_COLS = [['name', 'Nom', 30, ['nom']], ['url', 'Adresse de la page', 50, ['adresse de la page', 'adresse', 'url', 'lien']], ['credit', 'Mention', 80, ['mention affichee sous la recette', 'mention', 'credit']]];
+  const srcRows = sheetByName(book, 'Provenances') ? mapRows(sheetByName(book, 'Provenances'), SRC_COLS) : [];
   const ingRows = mapRows(sheetByName(book, 'Ingrédients'), ING_COLS);
   const stepRows = mapRows(sheetByName(book, 'Étapes'), STEP_COLS);
   const out = structuredClone(db);
@@ -157,13 +172,20 @@ export async function importXlsx(db, bytes, { mode = 'merge' } = {}) {
       .filter((s) => s.description || s.image);
     if (!ings.length) report.warnings.push(`« ${title} » : aucun ingrédient.`);
     if (!stps.length) report.warnings.push(`« ${title} » : aucune étape.`);
+    const has = recRows.has;
+    const keepOld = (col, fresh, old) => (has.has(col) || !prev ? fresh : old);   // colonne absente du fichier : on garde la valeur existante
+    const nutOld = prev?.nutrition || {};
     const rec = {
       id, title, published: yes(row.published ?? 'oui'),
       course: str(row.course), skill: str(row.skill),
       prep_time: int(row.prep_time), cook_time: int(row.cook_time), other_time: int(row.other_time),
       servings: str(row.servings) || null, yield: str(row.yield) || null,
       tags: cleanTags(list(row.tags)), intro: str(row.intro), validated_by: str(row.validated_by), note: str(row.note),
-      nutrition: { phe_mg: dec(row.phe_mg), protein_g: dec(row.protein_g), kcal: dec(row.kcal) },
+      source: keepOld('source', str(row.source), prev?.source || ''), source_ref: keepOld('source_ref', str(row.source_ref), prev?.source_ref || ''),
+      nutrition: {
+        ...nutOld, phe_mg: dec(row.phe_mg), protein_g: dec(row.protein_g), kcal: dec(row.kcal),
+        ...Object.fromEntries(AMINOS.map(([k]) => [k, keepOld(k, dec(row[k]), nutOld[k] ?? null)])),
+      },
       cover: imageRef(row.cover), gallery: list(row.gallery).map(imageRef).filter(Boolean), art: artFrom(row.art),
       ingredients: ings, steps: stps,
       date: prev?.date || (str(row.date) ? new Date(str(row.date)).toISOString() : now), updated: now,
@@ -180,6 +202,18 @@ export async function importXlsx(db, bytes, { mode = 'merge' } = {}) {
     const keep = out.recipes.filter((r) => !seen.has(Number(r.id)));
     out.recipes = [...keep, ...result].sort((a, b) => a.id - b.id);
   }
+  // provenances : feuille « Provenances » (ajout / mise à jour par nom) puis ajout automatique des noms cités par les recettes
+  out.lists.sources = out.lists.sources || [];
+  for (const s of srcRows) {
+    const name = str(s.name);
+    if (!name) continue;
+    const url = str(s.url);
+    if (url && !safeUrl(url)) report.warnings.push(`Provenance « ${name} » : adresse invalide (« ${url} »), ignorée.`);
+    const cur = out.lists.sources.find((x) => x.name === name);
+    const data = { name, url: safeUrl(url), credit: str(s.credit) };
+    if (cur) Object.assign(cur, data); else out.lists.sources.push(data);
+  }
+  for (const r of result) if (r.source && !out.lists.sources.some((s) => s.name === r.source)) out.lists.sources.push({ name: r.source, url: '', credit: '' });
   // listes : ajout automatique des nouveaux types de plat / niveaux
   const courses = new Set(out.lists.courses.map((c) => c.name));
   for (const r of result) if (r.course && !courses.has(r.course)) { out.lists.courses.push({ name: r.course, icon: '' }); courses.add(r.course); }

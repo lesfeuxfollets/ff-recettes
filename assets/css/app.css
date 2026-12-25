@@ -134,6 +134,32 @@ img { max-width: 100%; height: auto; }
 .nutrition dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin: .5rem 0; }
 .nutrition dt { font-size: .82rem; color: var(--muted); }
 .nutrition dd { margin: 0; font-weight: 800; font-size: 1.1rem; }
+/* provenance (étiquette cliquable vers la source) */
+.chip-source { text-decoration: none; color: var(--ink); background: var(--accent-soft); border-color: var(--accent-strong); font-weight: 600; position: relative; z-index: 2; }
+a.chip-source { cursor: pointer; }
+a.chip-source:hover { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+a.chip-source:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.chip-source .icon { flex: none; }
+.card-body .chip-source { align-self: flex-start; font-size: .78rem; line-height: 1.25; padding: .18rem .55rem; border-radius: 12px; max-width: 100%; text-align: left; }
+.card-body .chip-source .icon:last-of-type { display: none; }
+.credit { display: flex; gap: .35rem; align-items: flex-start; margin: .2rem 0 1rem; }
+.credit .icon { flex: none; margin-top: .15rem; }
+/* intertitres dans la liste des ingrédients */
+.ingredients li.ing-head { border-bottom: 0; padding: .9rem 0 .15rem; }
+.ingredients li.ing-head:first-child { padding-top: 0; }
+.ingredients li.ing-head + li.ing-head { padding-top: .3rem; }
+.ing-head h4 { margin: 0; font-size: .95rem; color: var(--accent-strong); }
+/* nutrition détaillée */
+.tbl-scroll { overflow-x: auto; margin: .5rem 0; }
+.tbl-scroll:focus-visible { outline: 3px solid var(--focus); }
+.nut-table { border-collapse: collapse; width: 100%; min-width: 340px; font-size: .85rem; }
+.nut-table th, .nut-table td { padding: .35rem .45rem; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.nut-table thead th { font-weight: 700; color: var(--muted); font-size: .78rem; }
+.nut-table th[scope="row"] { text-align: left; font-weight: 600; white-space: normal; min-width: 8rem; }
+.aminos { margin: .4rem 0; }
+.aminos summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.aminos dl { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.aminos dd { font-size: .98rem; }
 .note { border-left: 4px solid var(--accent); }
 .gallery { display: flex; flex-wrap: wrap; gap: .6rem; }
 .recipe-cols { display: grid; gap: 1rem; }

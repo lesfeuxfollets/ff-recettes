@@ -2,6 +2,7 @@
 // la plus adaptée à une recette (d'après son titre, ses étiquettes, son type de plat).
 // Aucun accès au DOM ici : testable dans Node. Les couleurs sont définies par des classes CSS (.art .a-…) dans app.css.
 import { normalize } from './text.js';
+import { describeComposed, COMPOSED_PREFIX } from './compose.js';
 
 const SH = (rx = 66) => `<ellipse class="a-sh" cx="100" cy="132" rx="${rx}" ry="7"/>`;
 const STEAM = (x = 0) => `<path class="a-steam" d="M${84 + x} 46c-6-8 6-12 0-22M${104 + x} 44c-6-8 6-12 0-22M${124 + x} 46c-6-8 6-12 0-22"/>`;
@@ -145,8 +146,18 @@ const KEEP_TITLE = new Set(['soupe', 'sandwich', 'pizza', 'pates', 'gratin', 'qu
 const INGREDIENT_KEYS = new Set(['champignon', 'tomate', 'courgette', 'chou', 'baies', 'agrumes', 'legumes', 'fruits']);
 const TAG_KEYS = ['pates', 'riz', 'pomme-de-terre', 'tomate', 'champignon', 'courgette', 'chou'];
 
-// Illustration d'une recette : choix manuel → illustration imposée pour le type de plat → mots du titre → étiquettes → type de plat.
+// Illustration d'une recette : choix manuel de la recette → choix manuel du type de plat → sinon illustration COMPOSÉE pour cette recette
+// (contenant d'après le plat + ingrédients principaux, voir compose.js). Retourne une clé : « soupe »… (générique) ou « c:… » (composée).
 export function artKey(r, lists) {
+  if (r.art && ART[r.art]) return r.art;
+  const cfg = (lists?.courses || []).find((c) => c.name === r.course);
+  if (cfg?.icon && ART[cfg.icon]) return cfg.icon;
+  return COMPOSED_PREFIX + describeComposed(r);
+}
+
+// Ancien choix d'une illustration générique parmi les 33 de la bibliothèque (conservé pour les tests et comme repli) :
+// mots du titre → étiquettes → type de plat.
+export function legacyArtKey(r, lists) {
   if (r.art && ART[r.art]) return r.art;
   const cfg = (lists?.courses || []).find((c) => c.name === r.course);
   if (cfg?.icon && ART[cfg.icon]) return cfg.icon;

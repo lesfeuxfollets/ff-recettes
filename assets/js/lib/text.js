@@ -42,6 +42,9 @@ export function scaleIngredient(ing, factor) {
   return { amount: formatQty(nq), measurement: unit, scaled: true };
 }
 
+// Intertitre dans une liste d'ingrédients (ex. « Pour la pâte : ») : ligne sans quantité, sans unité ni note, dont le texte se termine par deux-points.
+export const isIngredientHeading = (ing) => !!ing && !String(ing.amount || '').trim() && !String(ing.measurement || '').trim() && !String(ing.notes || '').trim() && /\S\s*:\s*$/.test(String(ing.ingredient || ''));
+
 export function parseServings(s) {
   const m = /\d+/.exec(String(s ?? ''));
   const n = m ? parseInt(m[0], 10) : NaN;

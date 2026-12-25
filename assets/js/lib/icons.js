@@ -1,6 +1,7 @@
 // Icônes d'interface (traits, 24×24) et illustrations de remplacement par type de plat.
 import { svg, h } from './dom.js';
 import { ART, ART_KEYS } from './art.js';
+import { renderComposed, COMPOSED_PREFIX } from './compose.js';
 
 const P = {
   search: ['circle:11,11,7', 'path:M21 21l-4.35-4.35'],
@@ -32,6 +33,7 @@ const P = {
   copy: ['rect:9,9,13,13,2', 'path:M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'],
   download: ['path:M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3'],
   upload: ['path:M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12'],
+  book: ['path:M4 19.5A2.5 2.5 0 0 1 6.5 17H20', 'path:M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z'],
   external: ['path:M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3'],
   expand: ['path:M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3'],
   info: ['circle:12,12,10', 'path:M12 16v-4M12 8h.01'],
@@ -65,8 +67,10 @@ const tpl = new Map();
 export function placeholderArt(key) {
   let t = tpl.get(key);
   if (!t) {
-    const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150">${ART[key] || ART.plat}</svg>`, 'image/svg+xml');
+    const inner = key.startsWith(COMPOSED_PREFIX) ? renderComposed(key.slice(COMPOSED_PREFIX.length)) : ART[key] || ART.plat;
+    const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150">${inner}</svg>`, 'image/svg+xml');
     t = doc.documentElement;
+    if (t.querySelector('parsererror')) t = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150">${ART.plat}</svg>`, 'image/svg+xml').documentElement;
     tpl.set(key, t);
   }
   const el = document.importNode(t, true);

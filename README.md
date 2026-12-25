@@ -3,12 +3,13 @@
 Catalogue de recettes réservé aux adhérents, à intégrer dans l'espace adhérent **Yapla** et à héberger sur
 **GitHub Pages** (bêta) puis sur **phenylcetonurie.org** (ou rester sur GitHub).
 
-- **669 recettes** reprises de l'ancien site WordPress, avec ingrédients, étapes, durées, étiquettes, notes, badge « validée par la diététicienne ».
+- **911 recettes** : 669 reprises de l'ancien site WordPress et **242 du guide « Je mange, je me soigne »** (texte, photos, valeurs nutritionnelles), avec ingrédients, étapes, durées, étiquettes, notes, badge « validée par la diététicienne ».
+- **Étiquette de provenance cliquable** sur chaque recette du livre : elle ouvre la page https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/ dans un nouvel onglet. Un filtre *Provenance* permet de n'afficher que les recettes du livre (ou celles de l'ancien site).
 - Recherche sans accents, filtres (type de plat, niveau, temps, ingrédients à inclure / exclure, photo, favoris, valeurs de Phé), tri, fiche détaillée,
   **ajustement des portions**, **mode cuisine** (étape par étape, écran allumé), **impression**, **favoris**, lien vers **Phécile**, **utilisation hors connexion**.
 - **Espace d'administration** protégé par mot de passe : ajouter / modifier / masquer / supprimer des recettes, images, listes, réglages, **import / export Excel**.
 - **Contenu chiffré** : les fichiers déposés sur le site sont illisibles sans le code de déblocage, que seule la page Yapla réservée aux adhérents contient.
-- **Logo de l'association** et **illustrations vectorielles** (33 motifs : soupe, gratin, tarte, gâteau, glace, légumes, fruits…) pour les recettes sans photo, choisies automatiquement d'après le titre et le type de plat.
+- **Logo de l'association** et **illustrations vectorielles propres à chaque recette** sans photo : contenant (bol, assiette, verre, tarte, muffins, brochettes…) choisi d'après le plat, garni des ingrédients principaux de la recette.
 - Mobile d'abord, accessible (contrastes, clavier, lecteurs d'écran, taille de texte réglable), sans cookie, sans service externe.
 
 ---
@@ -62,6 +63,12 @@ tests/   tests automatiques
 
 > L'outil peut **rester sur GitHub Pages** en production : il fonctionne dans l'iframe Yapla sans réglage supplémentaire.
 
+**Mise à jour d'une bêta déjà en ligne avec cette version (recettes du livre incluses)** : remplacez **tous** les fichiers du dépôt, **y compris le dossier `content/`**
+(`content/img/` est maintenant rempli : ~470 fichiers chiffrés, ~13 Mo ; pensez à supprimer l'ancien `content/` avant de déposer le nouveau, pour ne pas laisser de fichiers orphelins).
+Le **code de déblocage et le mot de passe administrateur restent les mêmes** ; le contenu est publié en « version 10 » pour que les appareils qui avaient déjà chargé l'ancienne version
+rechargent le nouveau catalogue (le numéro de version est purement technique). Si vous aviez publié des modifications depuis l'admin, exportez-les d'abord en Excel : cette
+livraison remplace le catalogue publié.
+
 ## 4. Intégration dans Yapla (espace adhérent)
 
 1. Hébergez l'outil (GitHub ou votre site) et notez l'adresse du dossier, ex. `https://phenylcetonurie.org/recettes/`.
@@ -87,7 +94,7 @@ Ouvrir `…/#/admin` (ou le lien « Administration » en bas de page) et saisir 
 | Tableau de bord | Chiffres clés, recettes sans photo, images à rapatrier. |
 | Recettes | Recherche, filtres, **actions groupées** (publier, masquer, changer de type, supprimer), duplication, nouvelle recette. L'éditeur propose le **collage rapide** d'ingrédients (« 250 g de farine ») et d'étapes, des photos, des valeurs nutritionnelles, un **aperçu** tel que vu par les adhérents. |
 | Images | Bibliothèque, texte alternatif, remplacement, import d'images (fichiers ou dossier), rapatriement. Une recette sans photo affiche une illustration vectorielle, modifiable dans l'éditeur (*Photos et illustration*). |
-| Listes | Types de plat (ordre, illustration de remplacement), niveaux, étiquettes (renommer / fusionner / supprimer). |
+| Listes | Types de plat (ordre, illustration de remplacement), niveaux, **provenances** (livres, sites : nom, adresse du lien, crédit), étiquettes (renommer / fusionner / supprimer). |
 | Réglages | Titre, textes, **couleur de marque** (#da8f24 par défaut ; les nuances sont recalculées pour rester lisibles), logo, liens, fonctionnalités affichées. |
 | Excel | Export / import du catalogue (voir § 7). |
 | Accès et code | Code de déblocage (changer / révoquer), code d'intégration Yapla, mot de passe admin. |
@@ -106,7 +113,9 @@ L'outil étant un site statique, il ne peut pas écrire lui-même sur le serveur
 ## 6. Les images
 
 - Le catalogue référence **165 images** de l'ancien site (157 dans des étapes, 8 en galerie). **144 recettes ont au moins une photo ; 525 n'en ont aucune** :
-  elles affichent une illustration générique (selon le type de plat) en attendant que vous ajoutiez des photos (éditeur de recette → *Photos*).
+  elles affichent une illustration composée pour la recette en attendant que vous ajoutiez des photos (éditeur de recette → *Photos*).
+- Les **242 recettes du livre** ont chacune leur photo (extraite du PDF, 900 px de large maximum, déjà stockée et chiffrée dans `content/img/` : ~13 Mo).
+  Les **165 images de l'ancien site** restent « externes » (voir ci-dessous). Au total : **386 recettes avec photo, 525 sans** (illustration composée).
 - Pour l'instant (livraison initiale) ces 165 images sont **« externes »** : elles s'affichent depuis l'ancien site. Il faut les **rapatrier** pour qu'elles soient
   stockées, chiffrées, dans l'outil. Trois méthodes :
   1. **Importer un dossier** (la plus simple) : téléchargez par FTP le dossier `WordPress3/wp-content/uploads` de l'ancien site, puis Admin → Images → *Importer un dossier*.
@@ -118,15 +127,41 @@ L'outil étant un site statique, il ne peut pas écrire lui-même sur le serveur
 
 ### Illustrations des recettes sans photo
 
-33 illustrations vectorielles (dans `assets/js/lib/art.js`) remplacent la photo manquante. Le choix est automatique : un type de préparation cité dans le titre (soupe, gratin, tarte,
-gâteau, crêpes, pizza…) l'emporte, sinon l'ingrédient cité en premier (tomates, champignons, courgettes, chou, fruits…), sinon le type de plat. Pour une recette, l'éditeur permet d'imposer
-une autre illustration ; pour tout un type de plat, *Listes → Types de plat → Illustration*. Elles se colorent avec la couleur de marque (bols et plats).
+Chaque recette sans photo reçoit une **illustration composée pour elle** (`assets/js/lib/compose.js`, dessin vectoriel généré à l'affichage, rien à stocker) :
+
+- le **contenant** est choisi d'après le titre puis le type de plat parmi une trentaine de formes (bol de soupe, assiette, gratin, tarte, pizza, muffins, crêpes, gaufres, beignets,
+  brochettes, verrines, flan, terrine, pâtes, riz, purée, omelette, légumes farcis, sauce, tartinade avec tartines, salade, pain, viennoiseries, biscuits, bonbons, verre…) ;
+- il est **garni des ingrédients principaux** reconnus dans le titre et la liste d'ingrédients (une cinquantaine d'aliments dessinés : carotte, tomate, courgette, pomme, fraise, chocolat, champignon…) ;
+- une **graine propre à chaque recette** varie la disposition : deux recettes du même type ne sont pas identiques.
+
+Ce sont donc des illustrations *composées* à partir de modèles, pas des dessins faits à la main un par un : un plat inhabituel peut recevoir un contenant approximatif.
+Dans l'éditeur de recette, *Illustration de remplacement* → « Automatique (adaptée à la recette) » (par défaut) ou l'une des 33 illustrations génériques de `art.js` ; pour tout un type de plat,
+*Listes → Types de plat → Illustration*. Elles se colorent avec la couleur de marque (bols et plats). Dès qu'une photo est ajoutée à la recette, elle remplace l'illustration.
+
+## 6 bis. Provenance des recettes (livres, sites…)
+
+- Chaque recette peut avoir une **provenance** (liste déroulante) et une **référence** (ex. `p. 76`) : éditeur de recette → *Provenance*.
+- Les provenances se gèrent dans **Listes → Provenances** : nom, adresse de la page (le lien de l'étiquette ; seules les adresses `https://` ou `http://` sont acceptées) et mention affichée sous la recette (crédit).
+  Renommer une provenance met à jour toutes ses recettes ; la supprimer retire l'étiquette de ces recettes.
+- Provenance déjà créée : **Je mange, je me soigne** → https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/.
+- Dans le lecteur : étiquette cliquable sur les cartes et dans la fiche (ouvre un nouvel onglet), filtre *Provenance*, mention de crédit sous les notes.
+- Excel : colonnes **Provenance** et **Référence dans la provenance**, feuille **Provenances**.
+
+### Recettes du livre : ce qu'il faut savoir
+
+- Les recettes de base (pâte brisée, crème pâtissière, meringues, potages…) sont des fiches à part entière ; les recettes qui s'en servent les citent en intertitre dans leurs ingrédients (« Recette de base : … : »).
+  Un intertitre est une ligne d'ingrédient sans quantité dont le texte se termine par « : ».
+- Les **variantes décrites dans un paragraphe** du livre (madeleines, muffins aux pommes, crumble aux abricots, sablés…) sont reprises dans les notes de la recette parente. Les **menus** (goûter d'anniversaire, Noël, fêtes) ne sont pas des recettes et ne sont pas repris.
+- Les **valeurs nutritionnelles** du livre (par portion) sont reprises : Phé, protéines, énergie **et** valine, leucine, méthionine, arginine, lysine (bloc dépliable « Autres acides aminés »). Quand le livre donne plusieurs variantes (avec / sans crème fraîche…), la fiche affiche un tableau comparatif. Une valeur « - » dans le livre (non renseignée) reste vide ; « N » (négligeable) n'est pas reprise.
+  Les valeurs sont indicatives : à valider avec le/la diététicien(ne).
+- **14 titres existent à la fois** dans l'ancien site et dans le livre (contenus différents) : les deux versions sont conservées ; supprimez ou masquez l'une d'elles dans l'admin si vous préférez.
+- **Droits** : le texte, les recettes et les photographies du livre appartiennent à leurs auteurs et à la filière G2M ; la mention de crédit est affichée sous chaque recette. Vérifiez auprès de la filière que la reprise dans cet outil est autorisée.
 
 ## 7. Import / export Excel
 
-Admin → **Excel** : *Exporter* donne un classeur à 4 feuilles ; *Importer* l'analyse d'abord (rapport : ajouts, modifications, avertissements) puis vous laissez appliquer.
+Admin → **Excel** : *Exporter* donne un classeur à 5 feuilles (Recettes, Ingrédients, Étapes, Provenances, Aide) ; *Importer* l'analyse d'abord (rapport : ajouts, modifications, avertissements) puis vous laissez appliquer.
 
-- **Recettes** : une ligne par recette (ID, titre, publiée oui/non, type de plat, niveau, durées, portions, rendement, étiquettes séparées par `;`, introduction, validée par, notes, Phé / protéines / énergie, image de couverture, photos, illustration).
+- **Recettes** : une ligne par recette (ID, titre, publiée oui/non, type de plat, niveau, durées, portions, rendement, étiquettes séparées par `;`, introduction, validée par, notes, provenance et référence, Phé / protéines / énergie et acides aminés, image de couverture, photos, illustration). Les **variantes nutritionnelles** (tableau « avec / sans … ») ne sont pas dans l'Excel mais sont **conservées** à l'import pour les recettes existantes (rattachées par leur ID) ; de même, une colonne absente de votre fichier n'efface pas les valeurs déjà enregistrées.
 - **Ingrédients** et **Étapes** : une ligne par ingrédient / étape, rattachée par l'**ID** de la recette (ou son **titre exact** pour une nouvelle recette).
 - ID vide = nouvelle recette. Mode *Fusionner* (ajoute / met à jour) ou *Remplacer tout* (retire ce qui n'est pas dans le fichier).
 - Les **images ne sont pas dans l'Excel** (seulement leurs noms) : ajoutez-les ensuite dans l'onglet Images.

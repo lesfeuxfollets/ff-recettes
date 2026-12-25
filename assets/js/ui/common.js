@@ -3,6 +3,7 @@ import * as C from '../lib/crypto.js';
 import { h, append } from '../lib/dom.js';
 import { icon, placeholderArt, logoLff } from '../lib/icons.js';
 import { paletteFor } from '../lib/color.js';
+import { sourceOf } from '../lib/db.js';
 
 export const ctx = {
   base: document.querySelector('meta[name="ff-content"]')?.content || 'content/',
@@ -113,6 +114,16 @@ export function media(id, { kind = 'thumb', alt = '', art = 'plat', cls = '' } =
   };
   if (observer) { box._start = start; observer.observe(box); } else start();
   return box;
+}
+
+// ---- étiquette de provenance (ex. livre « Je mange, je me soigne ») : lien vers la page de la source, dans un nouvel onglet ----
+export function sourceTag(r, { cls = '' } = {}) {
+  const src = sourceOf(r, ctx.db.lists);
+  if (!src) return null;
+  const label = src.name + (r.source_ref ? ' · ' + r.source_ref : '');
+  if (!src.url) return h('span', { class: 'chip chip-source ' + cls, title: 'Provenance : ' + label }, icon('book', { size: 14 }), label);
+  return h('a', { class: 'chip chip-source ' + cls, href: src.url, target: '_blank', rel: 'noopener noreferrer', title: 'Provenance : ' + label + ' — ouvre la page des recettes dans un nouvel onglet' },
+    icon('book', { size: 14 }), label, icon('external', { size: 12 }), h('span', { class: 'visually-hidden' }, ' (s’ouvre dans un nouvel onglet)'));
 }
 
 // ---- boîtes de dialogue (éléments <dialog> natifs : focus piégé, Échap, lecteurs d'écran) ----

@@ -50,7 +50,7 @@ await page.fill('#apw', ADMIN);
 await page.click('button[type=submit]');
 await page.waitForSelector('.stats');
 const stats = await page.locator('.stats .stat').allInnerTexts();
-ok(/669\s+recettes/.test(stats[0].replace(/\n/g, ' ')), 'tableau de bord : 669 recettes');
+ok(/911\s+recettes/.test(stats[0].replace(/\n/g, ' ')), 'tableau de bord : 911 recettes');
 ok(stats.some((s) => /165\s+images à rapatrier/.test(s.replace(/\n/g, ' '))), 'tableau de bord : 165 images à rapatrier');
 
 // 2. modifier une recette
@@ -59,6 +59,11 @@ await page.waitForSelector('.editor');
 await page.getByLabel('Titre *').fill('Dahl (ragoût indien)');
 await page.getByLabel('Phénylalanine (mg)').fill('120');
 ok(/≈ 6 part/.test(await page.locator('.nutrition-hint, .hint[aria-live]').filter({ hasText: 'part' }).first().innerText()), 'Phé 120 mg = 6 parts');
+// provenance : liste déroulante + référence ; les acides aminés du livre restent éditables
+const srcOpts = await page.getByLabel('Provenance', { exact: true }).locator('option').allInnerTexts();
+ok(srcOpts.includes('Je mange, je me soigne'), 'éditeur : provenance proposée (' + srcOpts.join(' | ') + ')');
+await page.getByLabel('Provenance', { exact: true }).selectOption('Je mange, je me soigne');
+await page.getByLabel('Référence dans la source').fill('p. 76');
 await page.fill('input[list=all-tags]', 'curry-test');
 await page.keyboard.press('Enter');
 await page.click('button:has-text("Aperçu")');
@@ -99,8 +104,8 @@ await page.fill('input[aria-label="Rechercher une recette"]', 'Ananas surprise')
 await page.click('button[aria-label="Supprimer Ananas surprise"]');
 await page.click('dialog button:has-text("Supprimer")');
 await page.fill('input[aria-label="Rechercher une recette"]', '');
-await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('669 recette(s) sur 669'));
-ok(true, 'liste : 669 recettes (669 + 1 nouvelle − 1 supprimée)');
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('911 recette(s) sur 911'));
+ok(true, 'liste : 911 recettes (911 + 1 nouvelle − 1 supprimée)');
 
 // 5. listes + réglages
 await page.goto(A + '#/admin/listes');
@@ -111,6 +116,17 @@ await page.locator('input[aria-label="Nom du type de plat"]').nth(idx).fill('Sou
 await page.keyboard.press('Tab');
 await page.waitForFunction(() => [...document.querySelectorAll('input[aria-label="Nom du type de plat"]')].some((e) => e.value === 'Soupes'));
 ok(true, 'type de plat renommé « Soupes »');
+const srcNames = await page.locator('input[aria-label="Nom de la provenance"]').evaluateAll((els) => els.map((e) => e.value));
+ok(srcNames.length === 1 && srcNames[0] === 'Je mange, je me soigne', 'listes : provenance « Je mange, je me soigne » présente');
+const srcUrl = await page.locator('input[aria-label^="Adresse de la page pour"]').first().inputValue();
+ok(srcUrl === 'https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/', 'listes : adresse de la page de la provenance');
+await page.locator('input[aria-label^="Adresse de la page pour"]').first().fill('javascript:alert(1)');
+await page.keyboard.press('Tab');
+ok(await page.locator('input[aria-label^="Adresse de la page pour"]').first().inputValue() === 'https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/', 'listes : adresse non sécurisée refusée (javascript:)');
+await page.fill('input[aria-label="Nouvelle provenance"]', 'Site test');
+await page.click('form.inline-form:has(input[aria-label="Nouvelle provenance"]) button[type=submit]');
+await page.waitForFunction(() => document.querySelectorAll('input[aria-label="Nom de la provenance"]').length === 2);
+ok(true, 'listes : nouvelle provenance ajoutée');
 await page.goto(A + '#/admin/reglages');
 await page.getByLabel('Titre de l’application').fill('Recettes de test Feux Follets');
 await page.locator('input[maxlength="7"]').fill('#2b7a78');
@@ -158,9 +174,12 @@ const mobile = await browser.newContext({ viewport: { width: 390, height: 800 },
 const rp = await mobile.newPage(); watch(rp, 'lecteur');
 await rp.goto(B + '#k=' + encodeURIComponent(READER));
 await rp.waitForSelector('.grid .card');
-ok((await rp.locator('.count').innerText()).startsWith('668 recettes'), 'lecteur : 668 recettes (669 + 1 nouvelle − 1 supprimée − 1 masquée) → ' + await rp.locator('.count').innerText());
+ok((await rp.locator('.count').innerText()).startsWith('910 recettes'), 'lecteur : 910 recettes (911 + 1 nouvelle − 1 supprimée − 1 masquée) → ' + await rp.locator('.count').innerText());
 ok((await rp.locator('h1').first().innerText()) === 'Recettes de test Feux Follets', 'lecteur : nouveau titre appliqué');
 ok(await rp.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()) === '#2b7a78', 'lecteur : nouvelle couleur de marque');
+await rp.fill('#q', 'dahl');
+await rp.waitForFunction(() => document.querySelector('.count').textContent.startsWith('1 recette'));
+ok(/Je mange, je me soigne · p\. 76/.test(await rp.locator('.card .chip-source').first().innerText()) && (await rp.locator('.card .chip-source').first().getAttribute('href')) === 'https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/', 'lecteur : provenance et référence modifiées dans l’admin affichées sur la carte');
 await rp.fill('#q', 'accras');
 await rp.waitForTimeout(400);
 ok((await rp.locator('.count').innerText()).startsWith('0 recette'), 'lecteur : recette masquée introuvable');

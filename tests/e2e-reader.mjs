@@ -26,38 +26,79 @@ await page.fill('#code', CODE.toLowerCase());   // saisie tolérante (minuscules
 await page.click('button[type=submit]');
 await page.waitForSelector('.grid .card');
 ok(true, 'bon code accepté (saisie en minuscules)');
-ok((await page.locator('.count').innerText()).startsWith('669 recettes'), 'compteur : 669 recettes');
+ok((await page.locator('.count').innerText()).startsWith('911 recettes'), 'compteur : 911 recettes (669 du site + 242 du livre)');
 ok(await page.locator('.grid .card').count() === 24, '24 cartes affichées par page');
 await page.screenshot({ path: '/home/claude/shot-m-list.png' });
 
 // 2. recherche sans accents, filtres, puces
 await page.fill('#q', 'creme patissiere');
-await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('3 recettes'));
+await page.waitForFunction(() => parseInt(document.querySelector('.count').textContent, 10) < 12);
 ok((await page.locator('.card-title a').first().innerText()).startsWith('Crème patissière'), 'recherche « creme patissiere » (sans accents) : la recette au titre exact arrive en premier');
 await page.fill('#q', '');
-await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('669'));
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('911'));
 await page.click('.filters-toggle');
 ok(await page.locator('#filters.open').count() === 1 && (await page.getAttribute('.filters-toggle', 'aria-expanded')) === 'true', 'panneau de filtres ouvert (aria-expanded)');
 await page.check('label.check:has-text("Soupe") input');
-await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('30 recettes'));
-ok(true, 'filtre « Soupe » = 30 recettes');
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('43 recettes'));
+ok(true, 'filtre « Soupe » = 43 recettes (30 + 13 du livre)');
 await page.selectOption('#f-time', '30');
 const n30 = parseInt(await page.locator('.count').innerText(), 10);
-ok(n30 > 0 && n30 < 30, `filtre temps ≤ 30 min : ${n30} soupes`);
+ok(n30 > 0 && n30 < 43, `filtre temps ≤ 30 min : ${n30} soupes`);
 ok(await page.locator('.chips .chip').count() === 2, 'deux puces de filtres actives');
 await page.click('.chips .chip:has-text("Soupe") button');
 await page.click('button:has-text("Tout effacer")');
-await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('669'));
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('911'));
 // ingrédient à inclure / exclure
 await page.fill('input[aria-label="Avec les ingrédients…"]', 'pomme de terre');
 await page.keyboard.press('Enter');
 const nPdt = parseInt(await page.locator('.count').innerText(), 10);
-ok(nPdt > 5 && nPdt < 669, `ingrédient « pomme de terre » : ${nPdt} recettes`);
+ok(nPdt > 5 && nPdt < 911, `ingrédient « pomme de terre » : ${nPdt} recettes`);
 await page.fill('input[aria-label="Sans les ingrédients…"]', 'beurre');
 await page.keyboard.press('Enter');
 const nSans = parseInt(await page.locator('.count').innerText(), 10);
 ok(nSans < nPdt, `avec pomme de terre, sans beurre : ${nSans} recettes`);
 await page.click('button:has-text("Tout effacer")');
+
+// 2b. provenance : filtre, étiquette cliquable vers la page des recettes, crédit, valeurs nutritionnelles du livre
+const SRC_URL = 'https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/';
+if ((await page.getAttribute('.filters-toggle', 'aria-expanded')) !== 'true') await page.click('.filters-toggle');
+ok(await page.locator('#f-source').count() === 1, 'filtre « Provenance » présent');
+const optTxt = await page.locator('#f-source option').allInnerTexts();
+ok(optTxt.some((t) => /Je mange, je me soigne \(242\)/.test(t)) && optTxt.some((t) => /Recettes des Feux Follets \(669\)/.test(t)), 'options de provenance avec effectifs : ' + optTxt.join(' | '));
+await page.selectOption('#f-source', { label: optTxt.find((t) => /Je mange/.test(t)) });
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('242 recettes'));
+ok(true, 'filtre « Je mange, je me soigne » = 242 recettes');
+const tag = page.locator('.card .chip-source').first();
+ok((await tag.getAttribute('href')) === SRC_URL && (await tag.getAttribute('target')) === '_blank' && /noopener/.test(await tag.getAttribute('rel')), 'étiquette de provenance sur la carte : lien vers ' + SRC_URL + ', nouvel onglet, noopener');
+ok(/Je mange, je me soigne · p\. \d+/.test(await tag.innerText()), 'étiquette : « ' + (await tag.innerText()).replace(/\s+/g, ' ').trim() + ' »');
+ok(/nouvel onglet/.test(await tag.locator('.visually-hidden').innerText()), 'étiquette : mention « nouvel onglet » pour les lecteurs d’écran');
+ok(await page.locator('.card .chip-source').count() === await page.locator('.grid .card').count(), 'toutes les cartes filtrées portent l’étiquette');
+// l'étiquette ouvre bien la page de l'association dans un nouvel onglet (la navigation est interceptée : pas d'accès réseau ici)
+const popupP = page.waitForEvent('popup', { timeout: 5000 }).catch(() => null);
+await page.context().route(SRC_URL, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>ok</title>' }));
+await tag.click();
+const popup = await popupP;
+ok(popup && popup.url().startsWith(SRC_URL), 'clic sur l’étiquette : nouvel onglet vers ' + (popup ? popup.url() : 'aucun'));
+if (popup) await popup.close();
+// fiche d'une recette du livre
+await page.fill('#q', 'creme d asperges');
+await page.waitForFunction(() => document.querySelector('.card-title a')?.textContent.startsWith('Crème d’asperges'));
+await page.click('.card-title a');
+await page.waitForSelector('#recipe-title');
+ok(await page.locator('.recipe-badges .chip-source, .chip-source').first().getAttribute('href') === SRC_URL, 'fiche : étiquette de provenance cliquable');
+ok(/Recette extraite du guide culinaire thérapeutique/.test(await page.locator('.credit').innerText()), 'fiche : crédit des auteurs et de la filière affiché');
+ok(await page.locator('.ingredients li').count() >= 3 && await page.locator('.steps li').count() >= 2, 'fiche : ingrédients et étapes repris du livre');
+await page.waitForSelector('.recipe-hero img', { timeout: 15000 }).catch(() => {});
+ok(await page.locator('.recipe-hero img').count() === 1, 'fiche : photo du livre affichée (déchiffrée à la demande)');
+ok(await page.locator('details.aminos').count() === 1 || await page.locator('.nut-table').count() === 1, 'fiche : valeurs nutritionnelles détaillées (acides aminés ou variantes)');
+await page.screenshot({ path: '/home/claude/shot-m-book.png', fullPage: true });
+await page.goBack();
+await page.waitForSelector('.grid');
+await page.fill('#q', '');
+if ((await page.getAttribute('.filters-toggle', 'aria-expanded')) !== 'true') await page.click('.filters-toggle');
+await page.selectOption('#f-source', '');
+await page.click('button:has-text("Tout effacer")').catch(() => {});
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('911'));
 
 // 3. fiche recette : Dahl (id 17597), portions, favori
 await page.fill('#q', 'dahl');

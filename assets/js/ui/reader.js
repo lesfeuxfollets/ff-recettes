@@ -1,5 +1,5 @@
 // Vue « lecteur » : liste filtrable des recettes, routage vers la fiche et le mode cuisine.
-import { ctx, h, icon, media, local, session, brand, bumpScale, toast, load } from './common.js';
+import { ctx, h, icon, media, local, session, brand, bumpScale, toast, load, sourceTag } from './common.js';
 import { favs } from './favs.js';
 import { renderDetail, renderCook } from './detail.js';
 import { normalize, totalTime, fmtMin, plural } from '../lib/text.js';
@@ -8,7 +8,8 @@ import { artKey } from '../lib/art.js';
 import { debounce } from '../lib/dom.js';
 
 const PAGE = 24;
-const S = { q: '', courses: new Set(), skills: new Set(), maxTime: 0, photo: false, validated: false, fav: false, inc: [], exc: [], phe: null, sort: 'az', limit: PAGE, scroll: 0 };
+const NO_SOURCE = '\u0000none';   // « Recettes des Feux Follets » : sans provenance particulière
+const S = { q: '', courses: new Set(), skills: new Set(), maxTime: 0, photo: false, validated: false, fav: false, source: '', inc: [], exc: [], phe: null, sort: 'az', limit: PAGE, scroll: 0 };
 let index = new Map();
 
 function buildIndex() {
@@ -18,7 +19,7 @@ function buildIndex() {
       title: normalize(r.title),
       tags: (r.tags || []).map(normalize),
       ing: (r.ingredients || []).map((i) => normalize(i.ingredient)),
-      txt: normalize([r.intro, r.course, r.skill, r.note].join(' ')),
+      txt: normalize([r.intro, r.course, r.skill, r.note, r.source].join(' ')),
       total: totalTime(r),
       photo: !!coverOf(r, ctx.db.images),
       phe: r.nutrition?.phe_mg ?? null,
@@ -43,6 +44,7 @@ function filtered() {
     if (S.photo && !ix.photo) continue;
     if (S.validated && !r.validated_by) continue;
     if (S.fav && !fv.has(r.id)) continue;
+    if (S.source && (S.source === NO_SOURCE ? r.source : r.source !== S.source)) continue;
     if (S.phe != null && (ix.phe == null || ix.phe > S.phe)) continue;
     if (S.inc.length && !S.inc.every((t) => matchesTerm(ix, t))) continue;
     if (S.exc.length && S.exc.some((t) => matchesTerm(ix, t))) continue;
@@ -55,6 +57,8 @@ function filtered() {
         score += s;
       }
       if (!ok) continue;
+      const q = tokens.join(' ');                      // titre identique ou commençant par la recherche : en tête
+      if (ix.title === q) score += 12; else if (ix.title.startsWith(q)) score += 4;
     }
     out.push({ r, score, ix });
   }
@@ -68,7 +72,7 @@ function filtered() {
   return out.map((x) => x.r);
 }
 
-const activeCount = () => (S.courses.size ? 1 : 0) + (S.skills.size ? 1 : 0) + (S.maxTime ? 1 : 0) + (S.photo ? 1 : 0) + (S.validated ? 1 : 0) + (S.fav ? 1 : 0) + (S.inc.length ? 1 : 0) + (S.exc.length ? 1 : 0) + (S.phe != null ? 1 : 0);
+const activeCount = () => (S.courses.size ? 1 : 0) + (S.skills.size ? 1 : 0) + (S.maxTime ? 1 : 0) + (S.photo ? 1 : 0) + (S.validated ? 1 : 0) + (S.fav ? 1 : 0) + (S.source ? 1 : 0) + (S.inc.length ? 1 : 0) + (S.exc.length ? 1 : 0) + (S.phe != null ? 1 : 0);
 
 function card(r) {
   const F = ctx.db.settings.features;
@@ -83,7 +87,8 @@ function card(r) {
         r.course ? h('li', {}, r.course) : null,
         r.skill ? h('li', {}, r.skill) : null,
         total != null ? h('li', {}, icon('clock', { size: 14 }), fmtMin(total)) : null,
-        F.validated && r.validated_by ? h('li', { title: 'Validée par ' + r.validated_by }, icon('badge', { size: 14 }), h('span', { class: 'visually-hidden' }, 'Validée par ' + r.validated_by), h('span', { 'aria-hidden': 'true' }, 'Validée')) : null)));
+        F.validated && r.validated_by ? h('li', { title: 'Validée par ' + r.validated_by }, icon('badge', { size: 14 }), h('span', { class: 'visually-hidden' }, 'Validée par ' + r.validated_by), h('span', { 'aria-hidden': 'true' }, 'Validée')) : null),
+      sourceTag(r)));
   if (F.favorites) {
     const fav = h('button', { type: 'button', class: 'fav', 'aria-pressed': String(favs.has(r.id)), 'aria-label': 'Favori : ' + r.title, onClick: () => {
       const on = favs.toggle(r.id);
@@ -106,6 +111,8 @@ export function listView() {
   for (const c of present.keys()) if (c && !courseNames.includes(c)) courseNames.push(c);
   if (present.has('')) courseNames.push('');
   const skills = ctx.db.lists.skills.filter((k) => ctx.db.recipes.some((r) => r.skill === k));
+  const sourceCounts = new Map();
+  for (const r of ctx.db.recipes) if (r.source) sourceCounts.set(r.source, (sourceCounts.get(r.source) || 0) + 1);
   const hasNutrition = F.nutrition && ctx.db.recipes.some((r) => r.nutrition?.phe_mg != null);
   const tagCounts = new Map();
   for (const r of ctx.db.recipes) for (const t of r.tags || []) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
@@ -125,6 +132,7 @@ export function listView() {
 
   // ---- panneau de filtres ----
   const checks = [];
+  let srcRef = null;
   const mkCheck = (set, value, label, count) => {
     const id = 'f-' + Math.random().toString(36).slice(2, 8);
     const cb = h('input', { type: 'checkbox', id, checked: set.has(value), onChange: () => { cb.checked ? set.add(value) : set.delete(value); S.limit = PAGE; update(); } });
@@ -142,6 +150,14 @@ export function listView() {
   const timeSel = h('select', { id: 'f-time', 'aria-label': 'Temps total maximum', onChange: () => { S.maxTime = Number(timeSel.value); S.limit = PAGE; update(); } },
     [[0, 'Peu importe'], [15, '15 min maximum'], [30, '30 min maximum'], [60, '1 h maximum'], [120, '2 h maximum']].map(([v, l]) => h('option', { value: v, selected: S.maxTime === v }, l)));
   panel.append(h('fieldset', {}, h('legend', {}, 'Temps total'), timeSel));
+  if (sourceCounts.size) {
+    const noneCount = ctx.db.recipes.length - [...sourceCounts.values()].reduce((a, b) => a + b, 0);
+    const srcSel = h('select', { id: 'f-source', 'aria-label': 'Provenance de la recette', onChange: () => { S.source = srcSel.value; S.limit = PAGE; update(); } },
+      [['', 'Toutes les provenances'], ...[...sourceCounts].map(([n, c]) => [n, `${n} (${c})`]), ...(noneCount ? [[NO_SOURCE, `Recettes des Feux Follets (${noneCount})`]] : [])]
+        .map(([v, l]) => h('option', { value: v, selected: S.source === v }, l)));
+    srcRef = srcSel;
+    panel.append(h('fieldset', {}, h('legend', {}, 'Provenance'), srcSel));
+  }
   const flags = [flag('photo', 'Avec photo')];
   if (F.validated) flags.push(flag('validated', 'Validées par la diététicienne'));
   if (F.favorites) flags.push(flag('fav', 'Mes favoris'));
@@ -175,10 +191,11 @@ export function listView() {
   const chips = h('ul', { class: 'chips', 'aria-label': 'Filtres actifs' });
   const grid = h('ul', { class: 'grid' });
   const more = h('div', { class: 'more' });
-  results.append(h('div', { class: 'resultbar' }, count, h('label', { class: 'hint' }, 'Trier : ', sortSel)), chips, grid, more);
+  results.append(h('h2', { class: 'visually-hidden' }, 'Liste des recettes'), h('div', { class: 'resultbar' }, count, h('label', { class: 'hint' }, 'Trier : ', sortSel)), chips, grid, more);
 
   function reset() {
-    Object.assign(S, { q: '', maxTime: 0, photo: false, validated: false, fav: false, inc: [], exc: [], phe: null, limit: PAGE });
+    Object.assign(S, { q: '', maxTime: 0, photo: false, validated: false, fav: false, source: '', inc: [], exc: [], phe: null, limit: PAGE });
+    if (srcRef) srcRef.value = '';
     S.courses.clear(); S.skills.clear();
     q.value = ''; timeSel.value = '0'; if (pheIn) pheIn.value = '';
     for (const [cb, set, v] of checks) cb.checked = set ? set.has(v) : !!S[v];
@@ -200,6 +217,7 @@ export function listView() {
     if (S.photo) chips.append(chip('Avec photo', () => { S.photo = false; syncChecks(); update(); }));
     if (S.validated) chips.append(chip('Validées', () => { S.validated = false; syncChecks(); update(); }));
     if (S.fav) chips.append(chip('Favoris', () => { S.fav = false; syncChecks(); update(); }));
+    if (S.source) chips.append(chip(S.source === NO_SOURCE ? 'Recettes des Feux Follets' : S.source, () => { S.source = ''; if (srcRef) srcRef.value = ''; update(); }));
     for (const t of S.inc) chips.append(chip('avec ' + t, () => { S.inc = S.inc.filter((x) => x !== t); update(); }));
     for (const t of S.exc) chips.append(chip('sans ' + t, () => { S.exc = S.exc.filter((x) => x !== t); update(); }, 'exclude'));
     if (S.phe != null) chips.append(chip(`Phé ≤ ${S.phe} mg`, () => { S.phe = null; if (pheIn) pheIn.value = ''; update(); }));

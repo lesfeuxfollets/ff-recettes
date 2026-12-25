@@ -3,9 +3,10 @@ import { ctx, h, icon, media, toast, dialog, confirmBox, forgetImageUrls, applyT
 import { A, touch } from './admin-state.js';
 import { field, text, textarea, select, bindText, bindCheck, checkField, iconBtn, promptBox, uid } from './admin-ui.js';
 import { processImage } from '../lib/imgproc.js';
-import { newImageId, usedImageIds, cleanTags, DEFAULT_SETTINGS } from '../lib/db.js';
+import { newImageId, usedImageIds, cleanTags, DEFAULT_SETTINGS, safeUrl } from '../lib/db.js';
 import { placeholderArt } from '../lib/icons.js';
-import { ART_KEYS, ART_LABELS, artKeyForCourse } from '../lib/art.js';
+import { ART_KEYS, ART_LABELS } from '../lib/art.js';
+import { describeComposed, COMPOSED_PREFIX } from '../lib/compose.js';
 import { contrast, paletteFor, hexToRgb } from '../lib/color.js';
 import { normalize } from '../lib/text.js';
 import { debounce } from '../lib/dom.js';
@@ -184,7 +185,7 @@ export function listsView() {
     return true;
   }
 
-  const coursesBox = h('div'), skillsBox = h('div'), tagsBox = h('div');
+  const coursesBox = h('div'), skillsBox = h('div'), tagsBox = h('div'), sourcesBox = h('div');
   const tq = text({ id: uid(), placeholder: 'Filtrer les étiquettes…', 'aria-label': 'Filtrer les étiquettes' });
   let tagLimit = 60;
 
@@ -198,9 +199,9 @@ export function listsView() {
           if (list.some((x, k) => k !== i && x.name === nameIn.value.trim()) && !(await confirmBox(`« ${nameIn.value.trim()} » existe déjà : fusionner les deux types de plat ?`, { ok: 'Fusionner' }))) { nameIn.value = old; return; }
           if (renameIn('course', list, i, nameIn.value)) { touch(); drawCourses(); }
         });
-        const ic = select([['', 'Automatique'], ...ART_KEYS.map((k) => [k, ART_LABELS[k]])], c.icon || '', { id: uid(), 'aria-label': 'Illustration de ' + c.name });
+        const ic = select([['', 'Automatique (adaptée à chaque recette)'], ...ART_KEYS.map((k) => [k, ART_LABELS[k]])], c.icon || '', { id: uid(), 'aria-label': 'Illustration de ' + c.name });
         ic.addEventListener('change', () => { c.icon = ic.value; touch(); drawCourses(); });
-        const prev = h('span', { class: 'art-prev', 'aria-hidden': 'true' }, placeholderArt(artKeyForCourse(c.name, A.db.lists)));
+        const prev = h('span', { class: 'art-prev', 'aria-hidden': 'true' }, placeholderArt(c.icon && ART_KEYS.includes(c.icon) ? c.icon : COMPOSED_PREFIX + describeComposed({ id: 1, title: c.name, course: c.name })));
         return h('tr', {}, h('td', {}, nameIn), h('td', {}, prev, ic), h('td', {}, String(usage('course', c.name))),
           h('td', { class: 'row-actions' },
             iconBtn('arrowUp', 'Monter', () => { if (move(list, i, -1)) { touch(); drawCourses(); } }), iconBtn('arrowDown', 'Descendre', () => { if (move(list, i, 1)) { touch(); drawCourses(); } }),
@@ -234,6 +235,33 @@ export function listsView() {
     skillsBox.append(h('form', { class: 'inline-form', onSubmit: (e) => { e.preventDefault(); const v = nn.value.trim(); if (v && !list.includes(v)) { list.push(v); touch(); drawSkills(); } } }, nn, h('button', { class: 'btn btn-primary', type: 'submit' }, icon('plus', { size: 18 }), 'Ajouter')));
   }
 
+  function drawSources() {
+    const list = A.db.lists.sources || (A.db.lists.sources = []);
+    sourcesBox.replaceChildren(list.length ? h('div', { class: 'tbl-wrap', tabindex: '0', role: 'region', 'aria-label': 'Tableau des provenances (défilement horizontal)' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ['Nom de la provenance', 'Adresse de la page (lien de l’étiquette)', 'Mention affichée sous la recette', 'Recettes', 'Actions'].map((t) => h('th', { scope: 'col' }, t)))),
+      h('tbody', {}, list.map((s, i) => {
+        const nameIn = text({ value: s.name, id: uid(), 'aria-label': 'Nom de la provenance' });
+        nameIn.addEventListener('change', () => { if (renameIn('source', list, i, nameIn.value)) { touch(); drawSources(); } });
+        const urlIn = text({ value: s.url || '', id: uid(), type: 'url', inputMode: 'url', placeholder: 'https://…', 'aria-label': 'Adresse de la page pour ' + s.name });
+        urlIn.addEventListener('change', () => {
+          const v = urlIn.value.trim();
+          const ok = !v || safeUrl(v);
+          if (!ok) { toast('Adresse invalide : elle doit commencer par https://', { error: true }); urlIn.value = s.url || ''; return; }
+          s.url = v ? safeUrl(v) : ''; touch(); drawSources();
+        });
+        const credIn = textarea({ rows: 2, id: uid(), 'aria-label': 'Mention pour ' + s.name }); credIn.value = s.credit || '';
+        credIn.addEventListener('change', () => { s.credit = credIn.value.trim(); touch(); });
+        return h('tr', {}, h('td', {}, nameIn), h('td', {}, urlIn), h('td', {}, credIn), h('td', {}, String(usage('source', s.name))),
+          h('td', { class: 'row-actions' }, iconBtn('trash', 'Supprimer ' + s.name, async () => {
+            const n = usage('source', s.name);
+            if (!(await confirmBox(n ? `${n} recette(s) n’auront plus de provenance affichée. Supprimer « ${s.name} » ?` : `Supprimer « ${s.name} » ?`, { ok: 'Supprimer', danger: true }))) return;
+            for (const r of A.db.recipes) if (r.source === s.name) { r.source = ''; r.source_ref = ''; }
+            list.splice(i, 1); touch(); drawSources();
+          }, 'btn-danger')));
+      })))) : h('p', { class: 'hint' }, 'Aucune provenance pour le moment.'));
+    const nn = text({ id: uid(), 'aria-label': 'Nouvelle provenance', placeholder: 'Nouvelle provenance (ex. nom d’un livre)' });
+    sourcesBox.append(h('form', { class: 'inline-form', onSubmit: (e) => { e.preventDefault(); const v = nn.value.trim(); if (v && !list.some((s) => s.name === v)) { list.push({ name: v, url: '', credit: '' }); touch(); drawSources(); } } }, nn, h('button', { class: 'btn btn-primary', type: 'submit' }, icon('plus', { size: 18 }), 'Ajouter')));
+  }
+
   function drawTags() {
     const counts = new Map();
     for (const r of A.db.recipes) for (const t of r.tags || []) counts.set(t, (counts.get(t) || 0) + 1);
@@ -255,10 +283,12 @@ export function listsView() {
       all.length > tagLimit ? h('button', { type: 'button', class: 'btn', onClick: () => { tagLimit += 60; drawTags(); } }, `Afficher plus (${all.length - tagLimit})`) : null);
   }
   tq.addEventListener('input', debounce(() => { tagLimit = 60; drawTags(); }, 150));
-  drawCourses(); drawSkills(); drawTags();
+  drawCourses(); drawSkills(); drawSources(); drawTags();
   root.append(h('h2', {}, 'Listes'),
     h('section', { class: 'panel', 'aria-labelledby': 'l-c' }, h('h3', { id: 'l-c' }, 'Types de plat'), h('p', { class: 'hint' }, 'L’ordre ci-dessous est celui des filtres affichés aux adhérents.'), coursesBox),
     h('section', { class: 'panel', 'aria-labelledby': 'l-s' }, h('h3', { id: 'l-s' }, 'Niveaux'), skillsBox),
+    h('section', { class: 'panel', 'aria-labelledby': 'l-p' }, h('h3', { id: 'l-p' }, 'Provenances (livres, sites…)'),
+      h('p', { class: 'hint' }, 'Chaque recette peut porter une étiquette de provenance : un clic dessus ouvre, dans un nouvel onglet, l’adresse indiquée ici. La mention est affichée sous la recette.'), sourcesBox),
     h('section', { class: 'panel', 'aria-labelledby': 'l-t' }, h('h3', { id: 'l-t' }, 'Étiquettes (ingrédients)'), field('Filtrer', tq), tagsBox));
   return root;
 }
