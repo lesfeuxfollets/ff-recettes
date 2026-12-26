@@ -147,7 +147,39 @@ export async function startAdmin(app, { readerState, onReaderCode }) {
         h('li', {}, h('a', { href: '#/admin/images' }, 'Rapatrier les images'), ext ? ` — ${ext} image(s) sont encore lues depuis l’ancien site.` : ' — toutes les images sont dans l’outil.'),
         h('li', {}, h('a', { href: '#/admin/acces' }, 'Code de déblocage et intégration Yapla'), ' — copier le code à placer dans le contenu personnalisé.'),
         h('li', {}, h('a', { href: '#/admin/publier' }, 'Publier'), ' — télécharger le paquet à déposer sur votre hébergement après vos modifications.'))),
-      h('p', { class: 'hint' }, `Version publiée : n° ${A.s.revision}.`));
+      h('p', { class: 'hint' }, `Version publiée : n° ${A.s.revision}.`),
+      photoCheck());
+  }
+
+  // Contrôle des photos réellement présentes sur l'hébergement (dossier content/img) : un fichier absent = illustration affichée à la place de la photo.
+  function photoCheck() {
+    const out = h('div', { 'aria-live': 'polite' });
+    const btn = h('button', { type: 'button', class: 'btn', onClick: async () => {
+      const files = [];
+      for (const [id, im] of Object.entries(A.db.images)) for (const f of [im.file, im.thumb]) if (f && !A.pendingMap.has(id)) files.push([id, f]);
+      if (!files.length) { out.replaceChildren(h('p', {}, 'Aucune photo stockée dans l’outil à contrôler.')); return; }
+      btn.disabled = true;
+      const lost = new Map(); let done = 0, i = 0, err = 0;
+      const one = async ([id, f]) => {
+        try {
+          const url = ctx.base + 'img/' + f + '?c=' + Date.now();
+          let r = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+          if (r.status === 405 || r.status === 501) r = await fetch(url, { cache: 'no-store' });
+          if (!r.ok) lost.set(id, (lost.get(id) || 0) + 1);
+        } catch { err++; }
+        done++; if (done % 25 === 0 || done === files.length) out.replaceChildren(h('p', {}, `Contrôle en cours : ${done} / ${files.length} fichiers…`));
+      };
+      await Promise.all(Array.from({ length: 6 }, async () => { while (i < files.length) await one(files[i++]); }));
+      btn.disabled = false;
+      const titles = A.db.recipes.filter((r) => [r.cover, ...(r.steps || []).map((s) => s.image), ...(r.gallery || [])].some((x) => lost.has(x))).map((r) => r.title);
+      out.replaceChildren(err > files.length / 2
+        ? h('p', { class: 'error', role: 'alert' }, 'Le contrôle n’a pas pu joindre l’hébergement (réseau coupé ?). Réessayez en ligne.')
+        : lost.size
+          ? h('div', { class: 'panel warn' }, h('p', { role: 'alert' }, `${lost.size} photo(s) sur ${new Set(files.map((x) => x[0])).size} ne sont pas en ligne : les recettes concernées affichent une illustration à la place (${titles.length} recette(s)). Vérifiez que le dossier « content/img » a été déposé en entier sur l’hébergement (il contient ${files.length} fichiers) et que son contenu est celui du dernier paquet.`),
+            h('p', { class: 'hint' }, 'Exemples : ' + titles.slice(0, 8).join(' · ') + (titles.length > 8 ? ' …' : '')))
+          : h('p', {}, `✔ Les ${files.length} fichiers de photos (${new Set(files.map((x) => x[0])).size} photos) sont bien en ligne.`));
+    } }, 'Contrôler les photos en ligne');
+    return h('section', { class: 'panel' }, h('h3', {}, 'Photos en ligne'), h('p', {}, 'Vérifie que toutes les photos stockées dans l’outil sont bien présentes sur votre hébergement (dossier content/img). Une photo absente est remplacée par une illustration.'), btn, out);
   }
 
   // ---------- Excel ----------

@@ -24,7 +24,7 @@ export function emptyDb() {
   return {
     schema: SCHEMA,
     settings: structuredClone(DEFAULT_SETTINGS),
-    lists: { courses: [], skills: [...DEFAULT_SKILLS], sources: [] },
+    lists: { courses: [], skills: [...DEFAULT_SKILLS], sources: [{ name: DEFAULT_SOURCE, url: DEFAULT_SOURCE_URL, credit: '' }] },
     images: {},
     recipes: [],
   };
@@ -52,11 +52,16 @@ export const NUTRIENT_KEYS = ['phe_mg', 'protein_g', 'kcal', ...AMINOS.map((a) =
 
 export const newImageId = () => 'i' + toHex(randomBytes(5));
 
+// Provenance attribuée par défaut aux nouvelles recettes (l'étiquette d'origine est ainsi toujours présente) ; vide si cette provenance n'existe pas dans la liste.
+export const DEFAULT_SOURCE = 'Recette des Feux Follets';
+export const DEFAULT_SOURCE_URL = 'https://www.phenylcetonurie.org/';
+export const defaultSourceFor = (lists) => ((lists?.sources || []).some((x) => x.name === DEFAULT_SOURCE) ? DEFAULT_SOURCE : '');
+
 export function blankRecipe(db) {
   const now = new Date().toISOString();
   return {
     id: nextRecipeId(db), title: '', intro: '', course: '', skill: '', prep_time: null, cook_time: null, other_time: null,
-    servings: null, yield: null, tags: [], validated_by: '', note: '', art: '', source: '', source_ref: '',
+    servings: null, yield: null, tags: [], validated_by: '', note: '', art: '', source: defaultSourceFor(db?.lists), source_ref: '',
     nutrition: { phe_mg: null, protein_g: null, kcal: null },
     cover: null, gallery: [], ingredients: [{ amount: '', measurement: '', ingredient: '', notes: '' }],
     steps: [{ description: '', image: null }], published: true, date: now, updated: now,

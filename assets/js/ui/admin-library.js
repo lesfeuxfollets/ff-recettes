@@ -325,7 +325,6 @@ export function settingsView() {
     h('section', { class: 'panel' }, h('h3', {}, 'Textes'),
       field('Titre de l’application', bindText(text({ id: uid() }), s, 'title', ch)),
       field('Sous-titre', bindText(text({ id: uid() }), s, 'subtitle', ch)),
-      field('Message d’accueil', bindText(textarea({ id: uid(), rows: 3 }), s, 'welcome', ch)),
       field('Bas de page', bindText(text({ id: uid() }), s, 'footer', ch)),
       field('Avertissement (bas de page)', bindText(textarea({ id: uid(), rows: 3 }), s, 'disclaimer', ch))),
     h('section', { class: 'panel' }, h('h3', {}, 'Apparence'),

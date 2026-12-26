@@ -64,7 +64,7 @@ const SRC_URL = 'https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets
 if ((await page.getAttribute('.filters-toggle', 'aria-expanded')) !== 'true') await page.click('.filters-toggle');
 ok(await page.locator('#f-source').count() === 1, 'filtre « Provenance » présent');
 const optTxt = await page.locator('#f-source option').allInnerTexts();
-ok(optTxt.some((t) => /Je mange, je me soigne \(242\)/.test(t)) && optTxt.some((t) => /Recettes des Feux Follets \(669\)/.test(t)), 'options de provenance avec effectifs : ' + optTxt.join(' | '));
+ok(optTxt.some((t) => /Je mange, je me soigne \(242\)/.test(t)) && optTxt.some((t) => /Recette des Feux Follets \(669\)/.test(t)), 'options de provenance avec effectifs : ' + optTxt.join(' | '));
 await page.selectOption('#f-source', { label: optTxt.find((t) => /Je mange/.test(t)) });
 await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('242 recettes'));
 ok(true, 'filtre « Je mange, je me soigne » = 242 recettes');
@@ -98,6 +98,21 @@ await page.fill('#q', '');
 if ((await page.getAttribute('.filters-toggle', 'aria-expanded')) !== 'true') await page.click('.filters-toggle');
 await page.selectOption('#f-source', '');
 await page.click('button:has-text("Tout effacer")').catch(() => {});
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('911'));
+
+// 2c. l'étiquette d'origine est toujours présente : « Recette des Feux Follets » → www.phenylcetonurie.org
+await page.selectOption('#f-source', { label: optTxt.find((t) => /Feux Follets/.test(t)) });
+await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('669 recettes'));
+const ffTag = page.locator('.card .chip-source').first();
+ok((await ffTag.getAttribute('href')) === 'https://www.phenylcetonurie.org/' && (await ffTag.getAttribute('target')) === '_blank' && /noopener/.test(await ffTag.getAttribute('rel')), 'étiquette « Recette des Feux Follets » : lien vers www.phenylcetonurie.org, nouvel onglet, noopener');
+ok(/^\s*Recette des Feux Follets/.test(await ffTag.innerText()), 'étiquette d’origine : « ' + (await ffTag.innerText()).replace(/\s+/g, ' ').trim() + ' »');
+await page.context().route('https://www.phenylcetonurie.org/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>ok</title>' }));
+const popup2P = page.waitForEvent('popup', { timeout: 5000 }).catch(() => null);
+await ffTag.click();
+const popup2 = await popup2P;
+ok(popup2 && popup2.url().startsWith('https://www.phenylcetonurie.org'), 'clic sur « Recette des Feux Follets » : nouvel onglet vers ' + (popup2 ? popup2.url() : 'aucun'));
+if (popup2) await popup2.close();
+await page.selectOption('#f-source', '');
 await page.waitForFunction(() => document.querySelector('.count').textContent.startsWith('911'));
 
 // 3. fiche recette : Dahl (id 17597), portions, favori
@@ -161,6 +176,49 @@ const light = await browser.newPage({ viewport: { width: 1280, height: 900 }, co
 await light.goto(URL0 + '#k=' + encodeURIComponent(CODE));
 await light.waitForSelector('.grid .card');
 await light.screenshot({ path: '/home/claude/shot-d-light.png' });
+const cols = () => light.evaluate(() => getComputedStyle(document.querySelector('.grid')).gridTemplateColumns.split(' ').length);
+ok(await cols() === 6, 'bureau : 6 recettes par ligne');
+ok(!(await light.locator('#filters').isVisible()) && await light.locator('.filters-toggle').isVisible(), 'bureau : bandeau « Filtres » replié par défaut');
+await light.click('.filters-toggle');
+const geo = await light.evaluate(() => { const b = (s) => document.querySelector(s).getBoundingClientRect(); return { search: b('.searchbox').bottom, band: b('.filters-toggle').top, panel: b('#filters').top, bandEnd: b('.filterband').bottom, grid: b('.grid').top, w: b('.filterband').width, gw: b('.grid').width }; });
+ok(geo.search <= geo.band && geo.band < geo.panel && geo.bandEnd <= geo.grid && Math.abs(geo.w - geo.gw) < 2, 'bureau : le bandeau se déplie sous la recherche, au-dessus de la liste, sur toute la largeur');
+await light.screenshot({ path: '/home/claude/shot-d-filters.png' });
+await light.click('.filters-toggle');
+ok(!(await light.locator('#filters').isVisible()), 'bureau : un second clic replie le bandeau');
+ok(!/Bienvenue dans l’espace/.test(await light.locator('body').innerText()), 'encart de bienvenue retiré');
+// cartes de même taille (toutes les recettes), aux trois largeurs et avec le texte agrandi
+await light.selectOption('#sort', 'az');
+while (await light.locator('.more button').count()) await light.click('.more button');
+const sizes = () => light.evaluate(() => { const hs = [...document.querySelectorAll('.card')].map((c) => c.getBoundingClientRect().height); const cut = [...document.querySelectorAll('.card-body')].filter((b) => b.scrollHeight > b.clientHeight + 1).length; return { n: hs.length, min: Math.min(...hs), max: Math.max(...hs), cut }; });
+for (const [w, scale] of [[1280, 1], [1000, 1], [760, 1], [390, 1], [1280, 1.3]]) {
+  await light.setViewportSize({ width: w, height: 900 });
+  await light.evaluate((v) => document.documentElement.style.setProperty('--scale', v), scale);
+  const z = await sizes();
+  ok(z.n === 911 && z.max - z.min < 1 && !z.cut, `cartes de même taille à ${w} px (texte ×${scale}) : ${z.n} cartes, ${Math.round(z.min)} à ${Math.round(z.max)} px`);
+}
+await light.evaluate(() => document.documentElement.style.removeProperty('--scale'));
+await light.setViewportSize({ width: 1280, height: 900 });
+// ordre aléatoire
+const titles = (p) => p.locator('.card-title').allInnerTexts().then((t) => t.slice(0, 24).join('|'));
+const other = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+await other.goto(URL0 + '#k=' + encodeURIComponent(CODE));
+await other.waitForSelector('.grid .card');
+const r1 = await titles(other);
+ok(await other.locator('#sort').inputValue() === 'rand' && r1 !== await titles(light), 'ordre aléatoire par défaut');
+await other.click('button:has-text("Rafraîchir de façon aléatoire")');
+const r2 = await titles(other);
+ok(r1 !== r2 && await other.locator('.grid .card').count() === 24, 'bouton « Rafraîchir de façon aléatoire » : nouvelle sélection de 24 recettes');
+await other.click('.card-title a >> nth=3'); await other.waitForSelector('#recipe-title'); await other.goBack(); await other.waitForSelector('.grid .card');
+ok(await titles(other) === r2, 'retour d’une fiche : l’ordre est conservé');
+await other.screenshot({ path: '/home/claude/shot-d-random.png' });
+
+// 8. photos absentes de l'hébergement : l'illustration reste, un avertissement est affiché (pas d'échec silencieux)
+const miss = await (await browser.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' })).newPage();
+await miss.route(/\/content\/img\//, (route) => route.fulfill({ status: 404, body: '' }));
+await miss.goto(URL0 + '#k=' + encodeURIComponent(CODE));
+await miss.waitForSelector('.grid .card');
+await miss.waitForSelector('.toast.err', { timeout: 15000 });
+ok(/photos ne se chargent pas/.test(await miss.locator('.toast.err').first().innerText()) && await miss.locator('.grid .card .media svg').count() > 0, 'photos absentes : illustration conservée et avertissement affiché');
 
 console.log(errors.length ? 'ERREURS JS :\n' + errors.join('\n') : 'Aucune erreur JavaScript');
 if (errors.length) failed++;

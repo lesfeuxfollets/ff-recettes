@@ -144,7 +144,7 @@ export function recipeEditorView(idStr) {
   const skill = select([['', '(Non renseigné)'], ...A.db.lists.skills], d.skill, { id: uid() });
   skill.addEventListener('change', () => { d.skill = skill.value; dirty(); });
   const sources = A.db.lists.sources || [];
-  const srcSel = select([['', '(Aucune : recette des Feux Follets)'], ...sources.map((s) => s.name), ...(d.source && !sources.some((s) => s.name === d.source) ? [d.source] : [])], d.source || '', { id: uid() });
+  const srcSel = select([['', '(Aucune provenance)'], ...sources.map((s) => s.name), ...(d.source && !sources.some((s) => s.name === d.source) ? [d.source] : [])], d.source || '', { id: uid() });
   srcSel.addEventListener('change', () => { d.source = srcSel.value; dirty(); });
   const validatedList = h('datalist', { id: 'validated-list' }, [...new Set(A.db.recipes.map((r) => r.validated_by).filter(Boolean))].map((v) => h('option', { value: v })));
 

@@ -1,21 +1,21 @@
 {
   "format": 1,
-  "revision": 10,
-  "generated": "2026-12-25T16:47:29.858Z",
+  "revision": 11,
+  "generated": "2026-12-26T10:01:27.269Z",
   "wraps": {
     "reader": {
       "kdf": "PBKDF2-SHA256",
       "iter": 600000,
-      "salt": "OKaeM3GMLfmqo/4Jv2nTzA==",
-      "iv": "4PSdtN2ay5HywGMX",
-      "ct": "8h4Z14AdobNrymBJY5C9OJeROjQIqqBGG82WpAUp0Zjo8ZlawWNEM6XAo1JhkbP2"
+      "salt": "6PRVuA37ON8aUF+ShQFJXw==",
+      "iv": "iWve52tyZP8fciyJ",
+      "ct": "IjJkRa3RVq6ocFuQ3ln+n6Y5sxs7JJwjhMTgR5FvcHOupQO8UzoC9CMc1Hsbbit7"
     },
     "admin": {
       "kdf": "PBKDF2-SHA256",
       "iter": 600000,
-      "salt": "D6OZEDtlBzqylJ7l3xnfyg==",
-      "iv": "4DDVGJvluDGFAQvk",
-      "ct": "C6T6ExYSUdH/O1XITTXHM0Y2JdB3blZ0Sgwclw2Apu1QqfzWD+zNviCEIWlE3MZa"
+      "salt": "QuIJzPX+q+EjCuVffdBVVw==",
+      "iv": "y4s+rBMBb0BQ+Wjh",
+      "ct": "/hB88a5Df/QhMjIDKZYgAMotOqMmpfOMZUM504/eZ7Y9YYOYqsjRLSC8Ul1EEsAi"
     }
   },
   "files": {

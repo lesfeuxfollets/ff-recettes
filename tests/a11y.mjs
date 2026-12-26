@@ -118,7 +118,7 @@ for (const scheme of ['light']) {
   const opts = (o) => ({ ...o, colorScheme: scheme });
   await check(`déblocage (${scheme})`, opts(mob), async (p) => { await p.goto(U); await p.waitForSelector('#code'); });
   await check(`liste mobile (${scheme})`, opts(mob), async (p) => { await p.goto(U + '#k=' + READER); await p.waitForSelector('.grid .card'); });
-  await check(`liste + filtres bureau (${scheme})`, opts({ viewport: { width: 1280, height: 900 } }), async (p) => { await p.goto(U + '#k=' + READER); await p.waitForSelector('.grid .card'); });
+  await check(`liste + filtres bureau (${scheme})`, opts({ viewport: { width: 1280, height: 900 } }), async (p) => { await p.goto(U + '#k=' + READER); await p.waitForSelector('.grid .card'); await p.click('.filters-toggle'); await p.waitForSelector('#filters.open'); });
   await check(`dans Yapla (iframe, sans en-tête) (${scheme})`, opts(mob), async (p) => { await p.goto(U + 'parent.html'); await p.frameLocator('iframe').locator('.grid .card').first().waitFor(); }, { frame: true });
   await check(`fiche Dahl (${scheme})`, opts(mob), async (p) => { await p.goto(U + '#k=' + READER); await p.waitForSelector('.grid .card'); await p.goto(U + '#/r/17597'); await p.waitForSelector('#recipe-title'); });
   await check(`fiche du livre : provenance, intertitre, tableau de variantes (${scheme})`, opts(mob), async (p) => { await p.goto(U + '#k=' + READER); await p.waitForSelector('.grid .card'); await p.goto(U + '#/r/30320'); await p.waitForSelector('#recipe-title'); await p.waitForSelector('.nut-table'); });

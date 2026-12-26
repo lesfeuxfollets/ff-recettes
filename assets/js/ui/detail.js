@@ -175,7 +175,7 @@ export function renderDetail(r) {
 
   if (F.notes && r.note) main.append(h('section', { class: 'panel note', 'aria-labelledby': 'h-note' }, h('h3', { id: 'h-note' }, 'Notes et remerciements'), h('div', { class: 'pre' }, r.note)));
   const src = sourceOf(r, ctx.db.lists);
-  if (src?.credit) main.append(h('p', { class: 'hint credit' }, icon('book', { size: 14 }), ' ', src.credit));
+  if (src?.credit) main.append(h('p', { class: 'hint credit' }, icon('tag', { size: 14 }), ' ', src.credit));
   if (F.gallery && r.gallery?.length) {
     main.append(h('section', { class: 'panel no-print', 'aria-labelledby': 'h-gal' }, h('h3', { id: 'h-gal' }, 'Photos'),
       h('div', { class: 'gallery' }, r.gallery.filter((g) => ctx.db.images[g]).map((g, i) => imageButton(g, `${r.title}, photo ${i + 1}`)))));

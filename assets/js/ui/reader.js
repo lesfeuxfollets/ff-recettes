@@ -8,9 +8,17 @@ import { artKey } from '../lib/art.js';
 import { debounce } from '../lib/dom.js';
 
 const PAGE = 24;
-const NO_SOURCE = '\u0000none';   // « Recettes des Feux Follets » : sans provenance particulière
-const S = { q: '', courses: new Set(), skills: new Set(), maxTime: 0, photo: false, validated: false, fav: false, source: '', inc: [], exc: [], phe: null, sort: 'az', limit: PAGE, scroll: 0 };
+const NO_SOURCE = '\u0000none';   // recettes sans provenance (ne devrait plus arriver : tag d'origine toujours présent)
+const S = { q: '', courses: new Set(), skills: new Set(), maxTime: 0, photo: false, validated: false, fav: false, source: '', inc: [], exc: [], phe: null, sort: 'rand', mixed: false, limit: PAGE, scroll: 0 };
 let index = new Map();
+
+// Ordre aléatoire : tiré au chargement puis à chaque clic sur « Rafraîchir » ; stable entre-temps (filtres, « Afficher plus », retour d'une fiche).
+let ranks = new Map();
+function shuffle() {
+  const ids = ctx.db.recipes.map((r) => r.id);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  ranks = new Map(ids.map((id, i) => [id, i]));
+}
 
 function buildIndex() {
   index = new Map();
@@ -64,7 +72,9 @@ function filtered() {
   }
   const byTitle = (a, b) => a.r.title.localeCompare(b.r.title, 'fr');
   const nullLast = (get) => (a, b) => (get(a) ?? Infinity) - (get(b) ?? Infinity) || byTitle(a, b);
-  if (tokens.length && S.sort === 'az') out.sort((a, b) => b.score - a.score || byTitle(a, b));
+  // une recherche classe par pertinence, sauf si l'on vient de demander un mélange des résultats
+  if (tokens.length && (S.sort === 'az' || (S.sort === 'rand' && !S.mixed))) out.sort((a, b) => b.score - a.score || byTitle(a, b));
+  else if (S.sort === 'rand') out.sort((a, b) => ranks.get(a.r.id) - ranks.get(b.r.id));
   else if (S.sort === 'new') out.sort((a, b) => String(b.r.date || '').localeCompare(String(a.r.date || '')) || byTitle(a, b));
   else if (S.sort === 'time') out.sort(nullLast((x) => x.ix.total));
   else if (S.sort === 'phe') out.sort(nullLast((x) => x.ix.phe));
@@ -74,6 +84,8 @@ function filtered() {
 
 const activeCount = () => (S.courses.size ? 1 : 0) + (S.skills.size ? 1 : 0) + (S.maxTime ? 1 : 0) + (S.photo ? 1 : 0) + (S.validated ? 1 : 0) + (S.fav ? 1 : 0) + (S.source ? 1 : 0) + (S.inc.length ? 1 : 0) + (S.exc.length ? 1 : 0) + (S.phe != null ? 1 : 0);
 
+const metaRow = (...parts) => { const p = parts.filter(Boolean); return h('li', p.length ? {} : { 'aria-hidden': 'true' }, p); };
+
 function card(r) {
   const F = ctx.db.settings.features;
   const total = totalTime(r);
@@ -82,12 +94,12 @@ function card(r) {
   const art = h('article', { class: 'card' },
     media(cover, { kind: 'thumb', alt: '', art: artKey(r, ctx.db.lists) }),
     h('div', { class: 'card-body' },
-      h('h3', { class: 'card-title' }, h('a', { href: '#/r/' + r.id }, r.title)),
+      h('h3', { class: 'card-title' }, h('a', { href: '#/r/' + r.id, title: r.title }, h('span', {}, r.title))),
+      // trois lignes toujours présentes, même vides : toutes les cartes ont la même hauteur
       h('ul', { class: 'meta' },
-        r.course ? h('li', {}, r.course) : null,
-        r.skill ? h('li', {}, r.skill) : null,
-        total != null ? h('li', {}, icon('clock', { size: 14 }), fmtMin(total)) : null,
-        F.validated && r.validated_by ? h('li', { title: 'Validée par ' + r.validated_by }, icon('badge', { size: 14 }), h('span', { class: 'visually-hidden' }, 'Validée par ' + r.validated_by), h('span', { 'aria-hidden': 'true' }, 'Validée')) : null),
+        metaRow(r.course ? h('span', { class: 'course', title: r.course }, r.course) : null),
+        metaRow(r.skill ? h('span', {}, r.skill) : null, F.validated && r.validated_by ? h('span', { title: 'Validée par ' + r.validated_by }, icon('badge', { size: 14 }), h('span', { class: 'visually-hidden' }, 'Validée par ' + r.validated_by), h('span', { 'aria-hidden': 'true' }, 'Validée')) : null),
+        metaRow(total != null ? h('span', {}, icon('clock', { size: 14 }), fmtMin(total)) : null)),
       sourceTag(r)));
   if (F.favorites) {
     const fav = h('button', { type: 'button', class: 'fav', 'aria-pressed': String(favs.has(r.id)), 'aria-label': 'Favori : ' + r.title, onClick: () => {
@@ -102,8 +114,7 @@ function card(r) {
 }
 
 export function listView() {
-  const s = ctx.db.settings;
-  const F = s.features;
+  const F = ctx.db.settings.features;
   const courses = [...ctx.db.lists.courses.map((c) => c.name)];
   const present = new Map();
   for (const r of ctx.db.recipes) present.set(r.course || '', (present.get(r.course || '') || 0) + 1);
@@ -118,17 +129,15 @@ export function listView() {
   for (const r of ctx.db.recipes) for (const t of r.tags || []) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
 
   const root = h('div', { class: 'wrap' });
-  const hero = h('section', { class: 'hero', 'aria-labelledby': 'hero-t', hidden: !s.welcome }, h('h2', { id: 'hero-t' }, 'Les recettes'), h('p', {}, s.welcome));
   const q = h('input', { id: 'q', type: 'search', value: S.q, placeholder: 'Rechercher…', autocomplete: 'off', enterkeyhint: 'search' });
-  const toggle = h('button', { type: 'button', class: 'btn filters-toggle', 'aria-expanded': 'false', 'aria-controls': 'filters' }, icon('sliders', { size: 18 }), h('span', { class: 'lbl' }, 'Filtres'));
-  root.append(hero, h('form', { class: 'searchbar', role: 'search', onSubmit: (e) => e.preventDefault() },
-    h('div', { class: 'searchbox' }, h('label', { class: 'visually-hidden', for: 'q' }, 'Rechercher une recette'), icon('search'), q), toggle));
+  const toggle = h('button', { type: 'button', class: 'filters-toggle', 'aria-expanded': 'false', 'aria-controls': 'filters' }, icon('sliders', { size: 18 }), h('span', { class: 'lbl' }, 'Filtres'), icon('down', { size: 18 }));
+  root.append(h('form', { class: 'searchbar', role: 'search', onSubmit: (e) => e.preventDefault() },
+    h('div', { class: 'searchbox' }, h('label', { class: 'visually-hidden', for: 'q' }, 'Rechercher une recette'), icon('search'), q)));
 
-  const layout = h('div', { class: 'layout' });
   const panel = h('form', { id: 'filters', class: 'filters', 'aria-label': 'Filtres', onSubmit: (e) => e.preventDefault() });
   const results = h('section', { 'aria-label': 'Résultats' });
-  layout.append(panel, results);
-  root.append(layout);
+  // bandeau dépliable : la barre « Filtres » et son panneau, juste sous la recherche ; la liste occupe toute la largeur
+  root.append(h('div', { class: 'filterband' }, toggle, panel), results);
 
   // ---- panneau de filtres ----
   const checks = [];
@@ -145,7 +154,7 @@ export function listView() {
     checks.push([cb, null, key]);
     return h('label', { class: 'check', for: id }, cb, h('span', {}, label));
   };
-  panel.append(h('fieldset', {}, h('legend', {}, 'Type de plat'), h('div', { class: 'scroll', tabindex: '0', role: 'group', 'aria-label': 'Liste des types de plat (défilement)' }, courseNames.map((c) => mkCheck(S.courses, c, c || 'Non classé', present.get(c))))));
+  panel.append(h('fieldset', { class: 'wide' }, h('legend', {}, 'Type de plat'), h('div', { class: 'scroll', tabindex: '0', role: 'group', 'aria-label': 'Liste des types de plat (défilement)' }, courseNames.map((c) => mkCheck(S.courses, c, c || 'Non classé', present.get(c))))));
   if (skills.length) panel.append(h('fieldset', {}, h('legend', {}, 'Niveau'), skills.map((k) => mkCheck(S.skills, k, k))));
   const timeSel = h('select', { id: 'f-time', 'aria-label': 'Temps total maximum', onChange: () => { S.maxTime = Number(timeSel.value); S.limit = PAGE; update(); } },
     [[0, 'Peu importe'], [15, '15 min maximum'], [30, '30 min maximum'], [60, '1 h maximum'], [120, '2 h maximum']].map(([v, l]) => h('option', { value: v, selected: S.maxTime === v }, l)));
@@ -153,7 +162,7 @@ export function listView() {
   if (sourceCounts.size) {
     const noneCount = ctx.db.recipes.length - [...sourceCounts.values()].reduce((a, b) => a + b, 0);
     const srcSel = h('select', { id: 'f-source', 'aria-label': 'Provenance de la recette', onChange: () => { S.source = srcSel.value; S.limit = PAGE; update(); } },
-      [['', 'Toutes les provenances'], ...[...sourceCounts].map(([n, c]) => [n, `${n} (${c})`]), ...(noneCount ? [[NO_SOURCE, `Recettes des Feux Follets (${noneCount})`]] : [])]
+      [['', 'Toutes les provenances'], ...[...sourceCounts].map(([n, c]) => [n, `${n} (${c})`]), ...(noneCount ? [[NO_SOURCE, `Sans provenance (${noneCount})`]] : [])]
         .map(([v, l]) => h('option', { value: v, selected: S.source === v }, l)));
     srcRef = srcSel;
     panel.append(h('fieldset', {}, h('legend', {}, 'Provenance'), srcSel));
@@ -178,7 +187,7 @@ export function listView() {
     pheIn.addEventListener('input', () => { S.phe = pheIn.value === '' ? null : Number(pheIn.value); S.limit = PAGE; update(); });
     panel.append(h('fieldset', {}, h('legend', {}, 'Phé max par portion (mg)'), pheIn));
   }
-  panel.append(h('button', { type: 'button', class: 'btn btn-small', onClick: () => { reset(); } }, icon('undo', { size: 16 }), 'Tout effacer'));
+  panel.append(h('div', { class: 'wide' }, h('button', { type: 'button', class: 'btn btn-small', onClick: () => { reset(); } }, icon('undo', { size: 16 }), 'Tout effacer')));
   toggle.addEventListener('click', () => {
     const open = panel.classList.toggle('open');
     toggle.setAttribute('aria-expanded', String(open));
@@ -186,12 +195,13 @@ export function listView() {
 
   // ---- résultats ----
   const count = h('p', { class: 'count', 'aria-live': 'polite' });
-  const sortSel = h('select', { id: 'sort', 'aria-label': 'Trier par', onChange: () => { S.sort = sortSel.value; S.limit = PAGE; update(); } },
-    [['az', 'Ordre alphabétique'], ['new', 'Les plus récentes'], ['time', 'Temps le plus court']].concat(hasNutrition ? [['phe', 'Moins de Phé']] : []).map(([v, l]) => h('option', { value: v, selected: S.sort === v }, l)));
+  const sortSel = h('select', { id: 'sort', 'aria-label': 'Trier par', onChange: () => { S.sort = sortSel.value; S.mixed = false; S.limit = PAGE; update(); } },
+    [['rand', 'Ordre aléatoire'], ['az', 'Ordre alphabétique'], ['new', 'Les plus récentes'], ['time', 'Temps le plus court']].concat(hasNutrition ? [['phe', 'Moins de Phé']] : []).map(([v, l]) => h('option', { value: v, selected: S.sort === v }, l)));
+  const mix = h('button', { type: 'button', class: 'btn btn-small', onClick: () => { shuffle(); S.sort = sortSel.value = 'rand'; S.mixed = true; S.limit = PAGE; update(); } }, icon('shuffle', { size: 16 }), 'Rafraîchir de façon aléatoire');
   const chips = h('ul', { class: 'chips', 'aria-label': 'Filtres actifs' });
   const grid = h('ul', { class: 'grid' });
   const more = h('div', { class: 'more' });
-  results.append(h('h2', { class: 'visually-hidden' }, 'Liste des recettes'), h('div', { class: 'resultbar' }, count, h('label', { class: 'hint' }, 'Trier : ', sortSel)), chips, grid, more);
+  results.append(h('h2', { class: 'visually-hidden' }, 'Liste des recettes'), h('div', { class: 'resultbar' }, count, h('div', { class: 'resulttools' }, mix, h('label', { class: 'hint' }, 'Trier : ', sortSel))), chips, grid, more);
 
   function reset() {
     Object.assign(S, { q: '', maxTime: 0, photo: false, validated: false, fav: false, source: '', inc: [], exc: [], phe: null, limit: PAGE });
@@ -217,14 +227,13 @@ export function listView() {
     if (S.photo) chips.append(chip('Avec photo', () => { S.photo = false; syncChecks(); update(); }));
     if (S.validated) chips.append(chip('Validées', () => { S.validated = false; syncChecks(); update(); }));
     if (S.fav) chips.append(chip('Favoris', () => { S.fav = false; syncChecks(); update(); }));
-    if (S.source) chips.append(chip(S.source === NO_SOURCE ? 'Recettes des Feux Follets' : S.source, () => { S.source = ''; if (srcRef) srcRef.value = ''; update(); }));
+    if (S.source) chips.append(chip(S.source === NO_SOURCE ? 'Sans provenance' : S.source, () => { S.source = ''; if (srcRef) srcRef.value = ''; update(); }));
     for (const t of S.inc) chips.append(chip('avec ' + t, () => { S.inc = S.inc.filter((x) => x !== t); update(); }));
     for (const t of S.exc) chips.append(chip('sans ' + t, () => { S.exc = S.exc.filter((x) => x !== t); update(); }, 'exclude'));
     if (S.phe != null) chips.append(chip(`Phé ≤ ${S.phe} mg`, () => { S.phe = null; if (pheIn) pheIn.value = ''; update(); }));
     count.textContent = `${list.length} ${plural(list.length, 'recette', 'recettes')}` + (S.q.trim() ? ` pour « ${S.q.trim()} »` : '');
     const n = activeCount();
     toggle.querySelector('.lbl').textContent = n ? `Filtres (${n})` : 'Filtres';
-    hero.hidden = !s.welcome || !!(n || S.q.trim());
     more.replaceChildren();
     if (!list.length) {
       grid.replaceChildren();
@@ -241,7 +250,7 @@ export function listView() {
       } }, `Afficher plus (${list.length - shown} restantes)`));
     }
   }
-  q.addEventListener('input', debounce(() => { S.q = q.value; S.limit = PAGE; update(); }));
+  q.addEventListener('input', debounce(() => { S.q = q.value; S.mixed = false; S.limit = PAGE; update(); }));
   update();
   return root;
 }
@@ -263,6 +272,7 @@ async function prepareOffline() {
 // ---- coquille de l'application et routage ----
 export function startReader(app) {
   buildIndex();
+  shuffle();
   const s = ctx.db.settings;
   const main = h('main', { id: 'main', tabindex: '-1' });
   const showHeader = s.header === 'always' || (s.header !== 'never' && !ctx.embedded);

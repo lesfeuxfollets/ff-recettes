@@ -1,7 +1,7 @@
 // Échange avec Excel : export / import du catalogue (feuilles : Recettes, Ingrédients, Étapes, Provenances, Aide).
 import { writeXlsx, readXlsx } from './xlsx.js';
 import { normalize } from './text.js';
-import { cleanTags, nextRecipeId, newImageId, recipeSignature, safeUrl, AMINOS } from './db.js';
+import { cleanTags, nextRecipeId, newImageId, recipeSignature, safeUrl, defaultSourceFor, AMINOS } from './db.js';
 import { ART, ART_LABELS } from './art.js';
 
 const RECIPE_COLS = [
@@ -181,7 +181,7 @@ export async function importXlsx(db, bytes, { mode = 'merge' } = {}) {
       prep_time: int(row.prep_time), cook_time: int(row.cook_time), other_time: int(row.other_time),
       servings: str(row.servings) || null, yield: str(row.yield) || null,
       tags: cleanTags(list(row.tags)), intro: str(row.intro), validated_by: str(row.validated_by), note: str(row.note),
-      source: keepOld('source', str(row.source), prev?.source || ''), source_ref: keepOld('source_ref', str(row.source_ref), prev?.source_ref || ''),
+      source: keepOld('source', str(row.source), prev?.source || '') || (prev ? '' : defaultSourceFor(db.lists)), source_ref: keepOld('source_ref', str(row.source_ref), prev?.source_ref || ''),
       nutrition: {
         ...nutOld, phe_mg: dec(row.phe_mg), protein_g: dec(row.protein_g), kcal: dec(row.kcal),
         ...Object.fromEntries(AMINOS.map(([k]) => [k, keepOld(k, dec(row[k]), nutOld[k] ?? null)])),

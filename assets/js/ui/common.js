@@ -96,6 +96,14 @@ const observer = 'IntersectionObserver' in window
   : null;
 
 // Boîte visuelle : illustration de remplacement, remplacée par la photo dès qu'elle est prête (jamais d'image cassée).
+// Une photo publiée qui ne se charge pas (fichier absent de l'hébergement) : l'illustration reste affichée, mais on prévient (une fois) au lieu d'échouer en silence.
+let photoWarned = false;
+function photoFailed(id, err) {
+  if (typeof console !== 'undefined') console.warn('[photos] image introuvable :', id, err?.message || err);
+  if (photoWarned || !(err?.status >= 400)) return;
+  photoWarned = true;
+  toast('Certaines photos ne se chargent pas (fichiers absents de l’hébergement). Une illustration les remplace pour l’instant : prévenez l’association si cela persiste.', { error: true, ms: 10000 });
+}
 export function media(id, { kind = 'thumb', alt = '', art = 'plat', cls = '' } = {}) {
   const box = h('div', { class: 'media ' + cls }, placeholderArt(art));
   const im = id && ctx.db.images[id];
@@ -110,7 +118,7 @@ export function media(id, { kind = 'thumb', alt = '', art = 'plat', cls = '' } =
       img.decoding = 'async';
       img.onload = () => { box.replaceChildren(img); box.classList.add('has-img'); };
       img.src = url;
-    } catch { /* on garde l'illustration */ }
+    } catch (e) { photoFailed(id, e); /* on garde l'illustration */ }
   };
   if (observer) { box._start = start; observer.observe(box); } else start();
   return box;
@@ -121,9 +129,9 @@ export function sourceTag(r, { cls = '' } = {}) {
   const src = sourceOf(r, ctx.db.lists);
   if (!src) return null;
   const label = src.name + (r.source_ref ? ' · ' + r.source_ref : '');
-  if (!src.url) return h('span', { class: 'chip chip-source ' + cls, title: 'Provenance : ' + label }, icon('book', { size: 14 }), label);
+  if (!src.url) return h('span', { class: 'chip chip-source ' + cls, title: 'Provenance : ' + label }, icon('tag', { size: 14 }), label);
   return h('a', { class: 'chip chip-source ' + cls, href: src.url, target: '_blank', rel: 'noopener noreferrer', title: 'Provenance : ' + label + ' — ouvre la page des recettes dans un nouvel onglet' },
-    icon('book', { size: 14 }), label, icon('external', { size: 12 }), h('span', { class: 'visually-hidden' }, ' (s’ouvre dans un nouvel onglet)'));
+    icon('tag', { size: 14 }), label, icon('external', { size: 12 }), h('span', { class: 'visually-hidden' }, ' (s’ouvre dans un nouvel onglet)'));
 }
 
 // ---- boîtes de dialogue (éléments <dialog> natifs : focus piégé, Échap, lecteurs d'écran) ----

@@ -4,8 +4,8 @@ Catalogue de recettes réservé aux adhérents, à intégrer dans l'espace adhé
 **GitHub Pages** (bêta) puis sur **phenylcetonurie.org** (ou rester sur GitHub).
 
 - **911 recettes** : 669 reprises de l'ancien site WordPress et **242 du guide « Je mange, je me soigne »** (texte, photos, valeurs nutritionnelles), avec ingrédients, étapes, durées, étiquettes, notes, badge « validée par la diététicienne ».
-- **Étiquette de provenance cliquable** sur chaque recette du livre : elle ouvre la page https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/ dans un nouvel onglet. Un filtre *Provenance* permet de n'afficher que les recettes du livre (ou celles de l'ancien site).
-- Recherche sans accents, filtres (type de plat, niveau, temps, ingrédients à inclure / exclure, photo, favoris, valeurs de Phé), tri, fiche détaillée,
+- **Étiquette de provenance cliquable, toujours présente** sur chaque recette : « Recette des Feux Follets » (669 recettes de l'import initial) ouvre https://www.phenylcetonurie.org/, « Je mange, je me soigne · p. N » (242 recettes du livre) ouvre https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/, chacune dans un nouvel onglet. Un filtre *Provenance* permet de n'afficher que l'une ou l'autre.
+- Recherche sans accents, filtres dans un bandeau qui se déplie sous la barre de recherche (type de plat, niveau, temps, ingrédients à inclure / exclure, photo, favoris, valeurs de Phé), tri, fiche détaillée,
   **ajustement des portions**, **mode cuisine** (étape par étape, écran allumé), **impression**, **favoris**, lien vers **Phécile**, **utilisation hors connexion**.
 - **Espace d'administration** protégé par mot de passe : ajouter / modifier / masquer / supprimer des recettes, images, listes, réglages, **import / export Excel**.
 - **Contenu chiffré** : les fichiers déposés sur le site sont illisibles sans le code de déblocage, que seule la page Yapla réservée aux adhérents contient.
@@ -63,9 +63,11 @@ tests/   tests automatiques
 
 > L'outil peut **rester sur GitHub Pages** en production : il fonctionne dans l'iframe Yapla sans réglage supplémentaire.
 
+**Si votre site est déjà en « version 11 »** (bandeau de filtres, 6 recettes par ligne, cartes de même taille, ordre aléatoire) : seuls `sw.js`, `assets/css/app.css`, `assets/js/lib/icons.js`, `assets/js/ui/reader.js` et `assets/js/ui/admin-library.js` sont à remplacer ; ne touchez pas à `content/`.
+
 **Mise à jour d'une bêta déjà en ligne avec cette version (recettes du livre incluses)** : remplacez **tous** les fichiers du dépôt, **y compris le dossier `content/`**
 (`content/img/` est maintenant rempli : ~470 fichiers chiffrés, ~13 Mo ; pensez à supprimer l'ancien `content/` avant de déposer le nouveau, pour ne pas laisser de fichiers orphelins).
-Le **code de déblocage et le mot de passe administrateur restent les mêmes** ; le contenu est publié en « version 10 » pour que les appareils qui avaient déjà chargé l'ancienne version
+Le **code de déblocage et le mot de passe administrateur restent les mêmes** ; le contenu est publié en « version 11 » pour que les appareils qui avaient déjà chargé l'ancienne version
 rechargent le nouveau catalogue (le numéro de version est purement technique). Si vous aviez publié des modifications depuis l'admin, exportez-les d'abord en Excel : cette
 livraison remplace le catalogue publié.
 
@@ -143,7 +145,8 @@ Dans l'éditeur de recette, *Illustration de remplacement* → « Automatique (a
 - Chaque recette peut avoir une **provenance** (liste déroulante) et une **référence** (ex. `p. 76`) : éditeur de recette → *Provenance*.
 - Les provenances se gèrent dans **Listes → Provenances** : nom, adresse de la page (le lien de l'étiquette ; seules les adresses `https://` ou `http://` sont acceptées) et mention affichée sous la recette (crédit).
   Renommer une provenance met à jour toutes ses recettes ; la supprimer retire l'étiquette de ces recettes.
-- Provenance déjà créée : **Je mange, je me soigne** → https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/.
+- Provenances déjà créées : **Recette des Feux Follets** → https://www.phenylcetonurie.org/ (attribuée aux 669 recettes de l'import initial) et **Je mange, je me soigne** → https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/ (242 recettes du livre).
+- **Toute nouvelle recette** (éditeur, ou ligne ajoutée dans Excel sans provenance) reçoit par défaut « Recette des Feux Follets », pour que l'étiquette d'origine soit toujours là. Pour une autre origine, changez la provenance dans l'éditeur ; ne supprimez pas la provenance « Recette des Feux Follets » de la liste si vous voulez garder ce comportement.
 - Dans le lecteur : étiquette cliquable sur les cartes et dans la fiche (ouvre un nouvel onglet), filtre *Provenance*, mention de crédit sous les notes.
 - Excel : colonnes **Provenance** et **Référence dans la provenance**, feuille **Provenances**.
 
@@ -152,6 +155,7 @@ Dans l'éditeur de recette, *Illustration de remplacement* → « Automatique (a
 - Les recettes de base (pâte brisée, crème pâtissière, meringues, potages…) sont des fiches à part entière ; les recettes qui s'en servent les citent en intertitre dans leurs ingrédients (« Recette de base : … : »).
   Un intertitre est une ligne d'ingrédient sans quantité dont le texte se termine par « : ».
 - Les **variantes décrites dans un paragraphe** du livre (madeleines, muffins aux pommes, crumble aux abricots, sablés…) sont reprises dans les notes de la recette parente. Les **menus** (goûter d'anniversaire, Noël, fêtes) ne sont pas des recettes et ne sont pas repris.
+- **Niveaux de difficulté** : le livre n'en indique pas. Ceux des 242 recettes sont une **estimation** (Facile 78, Modéré 142, Avancé 22), calculée d'après la façon dont l'ancien site note ses propres recettes (nombre d'étapes et d'ingrédients, longueur des explications, techniques : meringue, pâte feuilletée, brioche, bûche, rouleaux…). « Débutant » n'est pas utilisé (l'ancien site ne s'en sert presque pas). Corrigez ceux qui ne vous conviennent pas dans l'éditeur (*Niveau*) ou en Excel (colonne *Niveau*).
 - Les **valeurs nutritionnelles** du livre (par portion) sont reprises : Phé, protéines, énergie **et** valine, leucine, méthionine, arginine, lysine (bloc dépliable « Autres acides aminés »). Quand le livre donne plusieurs variantes (avec / sans crème fraîche…), la fiche affiche un tableau comparatif. Une valeur « - » dans le livre (non renseignée) reste vide ; « N » (négligeable) n'est pas reprise.
   Les valeurs sont indicatives : à valider avec le/la diététicien(ne).
 - **14 titres existent à la fois** dans l'ancien site et dans le livre (contenus différents) : les deux versions sont conservées ; supprimez ou masquez l'une d'elles dans l'admin si vous préférez.
@@ -217,6 +221,7 @@ node tools/build.mjs --from sources/catalogue.json --xlsx sources/recettes.xlsx 
 
 | Symptôme | Piste |
 |---|---|
+| Des recettes (du livre ou de l'ancien site) affichent une **illustration au lieu de leur photo** | Le fichier de la photo n'est pas en ligne : le dossier `content/img` (≈ 470 fichiers) est incomplet sur l'hébergement, ou ne correspond pas à `content/manifest.json`. Admin → Tableau de bord → **Contrôler les photos en ligne** indique combien de fichiers manquent et pour quelles recettes ; redéposez alors tout le dossier `content/` du dernier paquet (par GitHub Desktop ou `git`, pas par le navigateur qui limite à 100 fichiers). Les adhérents voient aussi un message « Certaines photos ne se chargent pas ». |
 | « Code incorrect » | Le code est tolérant (majuscules, tirets, espaces ignorés) ; vérifiez-le dans Admin → Accès et code. Après un changement de code, mettez à jour le bloc Yapla. |
 | L'iframe Yapla est vide ou affiche un message « refusé » | En-tête `X-Frame-Options` / `frame-ancestors` (§ 8), ou module Yapla qui retire l'iframe → variante « simple lien ». |
 | Les recettes s'affichent, pas les photos | Images externes inaccessibles ou pas encore rapatriées (§ 6). |

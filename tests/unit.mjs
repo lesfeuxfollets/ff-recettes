@@ -244,11 +244,23 @@ test('provenance : adresses sûres, intertitres d’ingrédients, aller-retour E
   assert.equal(r.nutrition.lys_mg, 100);
   assert.equal(r.nutrition.variants.length, 2);
   assert.equal(r.nutrition.variants[1].label, 'sans crème fraîche');
-  assert.equal(back.db.lists.sources.length, 2);
-  assert.equal(back.db.lists.sources[0].url, 'https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/');
-  assert.equal(back.db.lists.sources[0].credit, 'Recette extraite du guide.');
+  assert.equal(back.db.lists.sources.length, 3);
+  assert.equal(back.db.lists.sources[1].url, 'https://phenylcetonurie.org/les-recettes-hypos-des-feux-follets/');
+  assert.equal(back.db.lists.sources[1].credit, 'Recette extraite du guide.');
+  // l'étiquette d'origine est toujours présente : « Recette des Feux Follets » (www.phenylcetonurie.org) par défaut pour toute nouvelle recette
+  assert.equal(back.db.lists.sources[0].name, 'Recette des Feux Follets');
+  assert.equal(back.db.lists.sources[0].url, 'https://www.phenylcetonurie.org/');
+  assert.equal(blankRecipe(db).source, 'Recette des Feux Follets');
+  assert.equal(blankRecipe({ recipes: [] }).source, '');
   assert.equal(sourceOf(r, back.db.lists).name, 'Je mange, je me soigne');
   assert.equal(sourceOf({ source: '' }, back.db.lists), null);
+  // une nouvelle ligne Excel sans provenance reçoit l'étiquette d'origine ; une recette existante n'est pas modifiée
+  const withNew = await readXlsx(x);
+  const hdr = withNew['Recettes'][0], row = withNew['Recettes'][1].slice();
+  row[hdr.indexOf('ID')] = ''; row[hdr.indexOf('Titre')] = 'Recette ajoutée dans Excel'; row[hdr.indexOf('Provenance')] = ''; row[hdr.indexOf('Référence dans la provenance')] = '';
+  withNew['Recettes'].push(row);
+  const added = await importXlsx(db, await writeXlsx(Object.entries(withNew).map(([name, rows]) => ({ name, rows }))), { mode: 'replace' });
+  assert.equal(added.db.recipes.find((r) => r.title === 'Recette ajoutée dans Excel')?.source, 'Recette des Feux Follets');
   // une provenance inconnue du fichier Excel est ajoutée à la liste ; une adresse non sûre est supprimée
   const book = await readXlsx(x);
   book['Recettes'][1][book['Recettes'][0].indexOf('Provenance')] = 'Nouveau livre';
